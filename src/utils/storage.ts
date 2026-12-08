@@ -103,6 +103,9 @@ function sanitizeTask(raw: unknown): Task | null {
     category,
     dueDate,
     estimatedMinutes,
+    ...(typeof obj.estimateConfirmed === 'boolean'
+      ? { estimateConfirmed: obj.estimateConfirmed }
+      : {}),
     requiredFocus,
     importance,
     memo: typeof obj.memo === 'string' ? obj.memo : '',

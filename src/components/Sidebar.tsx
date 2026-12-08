@@ -28,7 +28,7 @@ interface NavItemConfig {
 const MAIN_NAV: NavItemConfig[] = [
   { id: 'now', label: '홈', mobileLabel: '홈', icon: Home },
   { id: 'library', label: '모든 할 일', mobileLabel: '할 일', icon: ListTodo },
-  { id: 'brain-dump', label: '할 일 비우기', mobileLabel: '비우기', icon: PlusCircle },
+  { id: 'brain-dump', label: '여러 줄 추가', mobileLabel: '추가', icon: PlusCircle },
   { id: 'activity', label: '실행 기록', mobileLabel: '기록', icon: Activity },
 ];
 

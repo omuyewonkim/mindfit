@@ -1771,3 +1771,214 @@ legend.selector-label {
   border-color: var(--danger-border);
   background: var(--danger-bg);
 }
+
+/* ===== Phase 2: 추천 모드 · 컴팩트 상태 카드 · 단계/링크 ===== */
+.home-filter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.checkin-card {
+  padding: 16px 20px;
+  gap: 12px;
+}
+
+.checkin-card .checkin-stack {
+  gap: 10px;
+}
+
+.checkin-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.checkin-row .energy-grid {
+  gap: 6px;
+}
+
+.checkin-row .energy-option-btn {
+  flex-direction: row;
+  gap: 6px;
+  padding: 6px 8px;
+}
+
+.checkin-row .energy-emoji {
+  font-size: 15px;
+}
+
+.checkin-row .energy-text {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.recommend-card {
+  border-color: rgba(52, 120, 246, 0.35);
+  box-shadow: 0 0 0 3px rgba(52, 120, 246, 0.07), var(--shadow-card);
+  position: relative;
+}
+
+.recommend-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.segmented-control-full {
+  display: flex;
+  width: 100%;
+}
+
+.segmented-control-full .segment-btn {
+  flex: 1;
+  padding: 7px 8px;
+  font-size: 13px;
+}
+
+.recommend-time-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.recommend-time-row strong {
+  color: var(--text-primary);
+}
+
+.priority-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.priority-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.priority-rank {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-selected);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.priority-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.priority-reason {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.plan-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plan-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.plan-summary strong {
+  color: var(--text-primary);
+}
+
+.plan-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.plan-meter-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.task-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.task-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  font-size: 12px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.task-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-link:hover {
+  text-decoration: underline;
+}
+
+.step-add-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.step-add-form .input {
+  flex: 1;
+}
+
+@media (max-width: 768px) {
+  .checkin-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .checkin-row .energy-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .checkin-row .energy-option-btn {
+    flex-direction: column;
+    padding: 6px 4px;
+  }
+}

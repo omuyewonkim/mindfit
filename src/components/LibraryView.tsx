@@ -18,6 +18,9 @@ import {
   TASK_CATEGORIES,
 } from '../utils/labels';
 import { TaskTitleInput } from './TaskTitleInput';
+import { isEstimateUnconfirmed } from '../utils/recommendation';
+import { TaskLinks } from './TaskLinks';
+import { StepAddForm } from './StepAddForm';
 
 interface LibraryViewProps {
   tasks: Task[];
@@ -27,6 +30,7 @@ interface LibraryViewProps {
   onDeleteTask: (taskId: string) => void;
   onStartTiny: (taskId: string) => void;
   onToggleStep: (taskId: string, stepId: string) => void;
+  onAddStep: (taskId: string, text: string) => void;
   onGoToBrainDump: () => void;
 }
 
@@ -38,6 +42,7 @@ export function LibraryView({
   onDeleteTask,
   onStartTiny,
   onToggleStep,
+  onAddStep,
   onGoToBrainDump,
 }: LibraryViewProps) {
   const [search, setSearch] = useState('');
@@ -104,7 +109,7 @@ export function LibraryView({
           </p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onGoToBrainDump}>
-          여러 줄 비우기
+          여러 줄 추가
         </button>
       </div>
 
@@ -190,7 +195,7 @@ export function LibraryView({
             </p>
             {tasks.length === 0 && (
               <button type="button" className="btn btn-primary btn-sm" onClick={onGoToBrainDump}>
-                머릿속 할 일 비우기
+                여러 줄 추가
               </button>
             )}
           </div>
@@ -245,7 +250,10 @@ export function LibraryView({
                           {dueBadge.label}
                         </span>
                       )}
-                      <span className="tag">{formatMinutes(task.estimatedMinutes)}</span>
+                      <span className="tag">
+                        {formatMinutes(task.estimatedMinutes)}
+                        {isEstimateUnconfirmed(task) && ' (추정)'}
+                      </span>
                       <span
                         className={`tag ${task.status === 'in_progress' ? 'tag-accent' : ''
                           }`}
@@ -447,16 +455,17 @@ export function LibraryView({
 
             <div className="field-block">
               <label className="field-label" htmlFor="detail-memo">
-                메모
+                메모 · 링크
               </label>
               <textarea
                 id="detail-memo"
                 className="textarea"
                 rows={3}
-                placeholder="참고 링크, 주의할 점, 이어서 할 부분 등을 적어두세요"
+                placeholder="참고 링크(https://...), 주의할 점, 이어서 할 부분 등을 적어두세요"
                 value={selectedTask.memo}
                 onChange={(e) => onUpdateTask(selectedTask.id, { memo: e.target.value })}
               />
+              <TaskLinks memo={selectedTask.memo} />
             </div>
 
             <div className="field-block">
@@ -480,6 +489,7 @@ export function LibraryView({
                   </div>
                 ))}
               </div>
+              <StepAddForm onAdd={(text) => onAddStep(selectedTask.id, text)} />
             </div>
           </div>
         )}

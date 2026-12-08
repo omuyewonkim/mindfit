@@ -24,6 +24,8 @@ export interface Task {
   category: TaskCategory;
   dueDate: string | null; // YYYY-MM-DD (Asia/Seoul)
   estimatedMinutes: number;
+  /** 예상시간을 사용자가 직접 정했는지. 없으면(기존 데이터) 기본값 30분은 추정으로 본다. */
+  estimateConfirmed?: boolean;
   requiredFocus: EnergyLevel;
   importance: Importance;
   memo: string;

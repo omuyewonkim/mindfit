@@ -27,6 +27,7 @@ export interface NewTaskDraft {
   category?: TaskCategory;
   dueDate?: string | null;
   estimatedMinutes?: number;
+  estimateConfirmed?: boolean;
   requiredFocus?: EnergyLevel;
   importance?: Importance;
   memo?: string;
@@ -89,6 +90,9 @@ export function useMindFitStore() {
           dueDate: draft.dueDate ?? null,
           estimatedMinutes:
             draft.estimatedMinutes && draft.estimatedMinutes > 0 ? draft.estimatedMinutes : 30,
+          estimateConfirmed:
+            draft.estimateConfirmed ??
+            (draft.estimatedMinutes !== undefined && draft.estimatedMinutes !== 30),
           requiredFocus: draft.requiredFocus ?? 'medium',
           importance: draft.importance ?? 'medium',
           memo: draft.memo?.trim() ?? '',
@@ -116,6 +120,9 @@ export function useMindFitStore() {
       const trimmedTitle = patch.title.trim();
       if (!trimmedTitle) return; // 빈 제목은 저장하지 않는다.
       patch = { ...patch, title: trimmedTitle };
+    }
+    if (typeof patch.estimatedMinutes === 'number') {
+      patch = { ...patch, estimateConfirmed: true };
     }
     const nowIso = new Date().toISOString();
     setData((prev) => ({

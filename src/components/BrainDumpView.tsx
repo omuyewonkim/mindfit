@@ -167,7 +167,7 @@ export function BrainDumpView({
         <div>
           <p className="page-eyebrow">Brain Dump</p>
           <h1 id="dump-heading" className="page-title">
-            머릿속 할 일 비우기
+            여러 줄 추가
           </h1>
           <p className="page-subtitle">
             제목만 적고 Enter를 누르거나, 떠오르는 일들을 여러 줄로 한꺼번에 쏟아내세요.
@@ -201,7 +201,7 @@ export function BrainDumpView({
           className={`dump-tab ${mode === 'bulk' ? 'active' : ''}`}
           onClick={() => setMode('bulk')}
         >
-          여러 줄 한꺼번에 비우기
+          여러 줄 한꺼번에 추가
         </button>
       </div>
 

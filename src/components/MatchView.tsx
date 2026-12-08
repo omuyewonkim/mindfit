@@ -60,7 +60,7 @@ export function MatchView({
           <p>선택한 범위({checkIn.scope})에 아직 등록된 할 일이 없어요.</p>
           <div className="meta-row">
             <button type="button" className="btn btn-primary" onClick={onGoToBrainDump}>
-              머릿속 할 일 비우기
+              여러 줄 추가
             </button>
             <button type="button" className="btn btn-secondary" onClick={onBackToNow}>
               범위 다시 선택하기

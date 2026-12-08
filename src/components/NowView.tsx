@@ -25,6 +25,8 @@ import type {
   UserCheckIn,
 } from '../types/mindfit';
 import { formatDueBadge, getDueDaysDiff } from '../utils/date';
+import { TaskLinks } from './TaskLinks';
+import { StepAddForm } from './StepAddForm';
 import {
   ENERGY_OPTIONS,
   FOCUS_LABELS,
@@ -35,13 +37,20 @@ import {
   TASK_CATEGORIES,
   TIME_PRESETS,
 } from '../utils/labels';
-import type { RecommendationOutput } from '../utils/recommendation';
+import {
+  buildDayPlan,
+  isEstimateUnconfirmed,
+  pickTopPriorities,
+  rankTasks,
+  type RecommendationOutput,
+} from '../utils/recommendation';
 import { TaskTitleInput } from './TaskTitleInput';
 
 interface NowViewProps {
   tasks: Task[];
   checkIn: UserCheckIn;
   recommendation: RecommendationOutput;
+  excludedIds: string[];
   resumeCandidate: Task | null;
   onUpdateCheckIn: (patch: Partial<UserCheckIn>) => void;
   onAddTasks: (drafts: NewTaskDraft[]) => Task[];
@@ -49,6 +58,7 @@ interface NowViewProps {
   onSetStatus: (taskId: string, status: TaskStatus) => void;
   onDeleteTask: (taskId: string) => void;
   onToggleStep: (taskId: string, stepId: string) => void;
+  onAddStep: (taskId: string, text: string) => void;
   onStartTiny: (taskId: string) => void;
   onNextRecommendation: (currentTaskId: string) => void;
   onBarrierAction: (reason: BarrierReason, taskId: string, newMinutes?: number) => void;
@@ -59,11 +69,19 @@ interface NowViewProps {
 }
 
 type HomeTaskFilter = 'all' | 'active' | 'done';
+type RecommendMode = 'now' | 'top3' | 'plan';
+
+const RECOMMEND_MODES: { id: RecommendMode; label: string }[] = [
+  { id: 'now', label: '지금 할 일' },
+  { id: 'top3', label: '우선순위 3개' },
+  { id: 'plan', label: '하루 계획' },
+];
 
 export function NowView({
   tasks,
   checkIn,
   recommendation,
+  excludedIds,
   resumeCandidate,
   onUpdateCheckIn,
   onAddTasks,
@@ -71,6 +89,7 @@ export function NowView({
   onSetStatus,
   onDeleteTask,
   onToggleStep,
+  onAddStep,
   onStartTiny,
   onNextRecommendation,
   onBarrierAction,
@@ -84,7 +103,10 @@ export function NowView({
   const [showQuickOptions, setShowQuickOptions] = useState(false);
   const [quickCategory, setQuickCategory] = useState<TaskCategory>('미분류');
   const [quickDueDate, setQuickDueDate] = useState('');
-  const [quickMinutes, setQuickMinutes] = useState<number>(30);
+  const [quickMinutes, setQuickMinutes] = useState<number>(0); // 0 = 미정
+  const [quickImportance, setQuickImportance] = useState<Importance>('medium');
+  const [quickFocus, setQuickFocus] = useState<EnergyLevel>('medium');
+  const [mode, setMode] = useState<RecommendMode>('now');
 
   // Task list filter & inline edit state
   const [taskFilter, setTaskFilter] = useState<HomeTaskFilter>('active');
@@ -146,7 +168,9 @@ export function NowView({
               ? categoryFilter
               : '미분류',
         dueDate: quickDueDate || null,
-        estimatedMinutes: quickMinutes,
+        ...(quickMinutes > 0 ? { estimatedMinutes: quickMinutes, estimateConfirmed: true } : { estimateConfirmed: false }),
+        importance: quickImportance,
+        requiredFocus: quickFocus,
       },
     ]);
     setQuickTitle('');
@@ -183,6 +207,14 @@ export function NowView({
     : null;
   const primaryDoneSteps = primary ? primary.steps.filter((s) => s.completed).length : 0;
 
+  const ranked = useMemo(
+    () => rankTasks(tasks, checkIn, excludedIds),
+    [tasks, checkIn, excludedIds]
+  );
+  const topPicks = useMemo(() => pickTopPriorities(ranked), [ranked]);
+  const dayPlan = useMemo(() => buildDayPlan(ranked, checkIn), [ranked, checkIn]);
+  const canSwitchRecommendation = ranked.length > 1;
+
   const resumeNextStep = resumeCandidate
     ? resumeCandidate.steps.find((s) => !s.completed)?.text ?? '마무리 단계'
     : '';
@@ -206,7 +238,7 @@ export function NowView({
         <div className="meta-row">
           <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenBrainDump}>
             <Plus size={14} />
-            여러 줄 입력
+            여러 줄 추가
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenLibrary}>
             전체 관리
@@ -227,6 +259,9 @@ export function NowView({
                 <span className="count-pill">{visibleTasks.length}</span>
               </div>
 
+            </div>
+
+            <div className="home-filter-row">
               <div className="home-filter-controls">
                 <div className="segmented-control" role="tablist" aria-label="할 일 상태 필터">
                   <button
@@ -327,9 +362,34 @@ export function NowView({
                     onChange={(e) => setQuickMinutes(Number(e.target.value))}
                     aria-label="예상 소요시간"
                   >
+                    <option value={0}>예상시간 미정</option>
                     {[5, 15, 30, 45, 60, 90, 120].map((m) => (
                       <option key={m} value={m}>
                         {formatMinutes(m)}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="mini-select"
+                    value={quickImportance}
+                    onChange={(e) => setQuickImportance(e.target.value as Importance)}
+                    aria-label="중요도"
+                  >
+                    {(['low', 'medium', 'high'] as Importance[]).map((imp) => (
+                      <option key={imp} value={imp}>
+                        중요도 {IMPORTANCE_LABELS[imp]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="mini-select"
+                    value={quickFocus}
+                    onChange={(e) => setQuickFocus(e.target.value as EnergyLevel)}
+                    aria-label="필요 에너지"
+                  >
+                    {ENERGY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        필요 에너지 {FOCUS_LABELS[opt.value]}
                       </option>
                     ))}
                   </select>
@@ -353,9 +413,6 @@ export function NowView({
                 </p>
                 {totalCount === 0 && (
                   <div className="meta-row mt-4">
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenBrainDump}>
-                      여러 줄 비우기
-                    </button>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={onLoadSamples}>
                       예시 과제로 둘러보기
                     </button>
@@ -432,7 +489,10 @@ export function NowView({
                                 {dueBadge.label}
                               </span>
                             )}
-                            <span className="tag">{formatMinutes(task.estimatedMinutes)}</span>
+                            <span className="tag">
+                              {formatMinutes(task.estimatedMinutes)}
+                              {isEstimateUnconfirmed(task) && ' (추정)'}
+                            </span>
                             {task.steps.length > 0 && (
                               <span className="home-step-count">
                                 단계 {completedSteps}/{task.steps.length}
@@ -593,19 +653,20 @@ export function NowView({
 
                           <div className="field-block">
                             <label className="field-label" htmlFor={`home-memo-${task.id}`}>
-                              메모
+                              메모 · 링크
                             </label>
-                            <input
+                            <textarea
                               id={`home-memo-${task.id}`}
-                              type="text"
-                              className="input"
-                              placeholder="참고 내용이나 이어서 할 위치"
+                              className="textarea"
+                              rows={2}
+                              placeholder="참고 내용, 이어서 할 위치, 링크(https://...)"
                               value={task.memo}
                               onChange={(e) => onUpdateTask(task.id, { memo: e.target.value })}
                             />
+                            <TaskLinks memo={task.memo} />
                           </div>
 
-                          {task.steps.length > 0 && (
+                          {(
                             <div className="field-block">
                               <span className="field-label">
                                 세부 단계 ({completedSteps}/{task.steps.length})
@@ -624,6 +685,7 @@ export function NowView({
                                   </label>
                                 ))}
                               </div>
+                              <StepAddForm onAdd={(text) => onAddStep(task.id, text)} />
                             </div>
                           )}
 
@@ -658,22 +720,20 @@ export function NowView({
           </div>
         </div>
 
-        {/* Right Column (~45%): Condition Check-in + Recommendation + Tiny Start */}
+        {/* Right Column (~45%): Condition Check-in + Recommendation */}
         <div className="home-col-right">
-          {/* Card 1: Current Energy & Available Time */}
-          <div className="dashboard-card">
-            <div className="card-header-row">
-              <div className="card-title-group">
-                <span className="feature-icon feature-icon-amber" aria-hidden="true">
-                  <Clock size={15} strokeWidth={2.1} />
-                </span>
-                <h2 className="card-title">현재 상태 설정</h2>
-              </div>
+          {/* Compact current-state card */}
+          <div className="dashboard-card checkin-card">
+            <div className="card-title-group">
+              <span className="feature-icon feature-icon-amber" aria-hidden="true">
+                <Clock size={15} strokeWidth={2.1} />
+              </span>
+              <h2 className="card-title">현재 상태</h2>
             </div>
 
             <div className="checkin-stack">
-              <fieldset className="selector-group">
-                <legend className="selector-label">현재 에너지</legend>
+              <div className="checkin-row" role="group" aria-label="현재 에너지">
+                <span className="selector-label">에너지</span>
                 <div className="energy-grid">
                   {ENERGY_OPTIONS.map((opt) => {
                     const selected = checkIn.energy === opt.value;
@@ -693,10 +753,10 @@ export function NowView({
                     );
                   })}
                 </div>
-              </fieldset>
+              </div>
 
-              <fieldset className="selector-group">
-                <legend className="selector-label">가용 시간</legend>
+              <div className="checkin-row" role="group" aria-label="가용 시간">
+                <span className="selector-label">가용 시간</span>
                 <div className="pill-row">
                   {TIME_PRESETS.map((preset) => {
                     const selected = !customMode && checkIn.availableMinutes === preset.minutes;
@@ -705,7 +765,7 @@ export function NowView({
                         key={preset.minutes}
                         type="button"
                         aria-pressed={selected}
-                        className={`choice-pill ${selected ? 'selected' : ''}`}
+                        className={`choice-pill choice-pill-sm ${selected ? 'selected' : ''}`}
                         onClick={() => handleSelectPreset(preset.minutes)}
                       >
                         {preset.label}
@@ -715,7 +775,7 @@ export function NowView({
                   <button
                     type="button"
                     aria-pressed={customMode}
-                    className={`choice-pill ${customMode ? 'selected' : ''}`}
+                    className={`choice-pill choice-pill-sm ${customMode ? 'selected' : ''}`}
                     onClick={handleEnableCustom}
                   >
                     직접 입력
@@ -735,10 +795,10 @@ export function NowView({
                     </label>
                   )}
                 </div>
-              </fieldset>
+              </div>
 
-              <fieldset className="selector-group">
-                <legend className="selector-label">추천 범위</legend>
+              <div className="checkin-row" role="group" aria-label="추천 범위">
+                <span className="selector-label">범위</span>
                 <div className="pill-row">
                   {NOW_SCOPES.map((scope) => (
                     <button
@@ -752,7 +812,7 @@ export function NowView({
                     </button>
                   ))}
                 </div>
-              </fieldset>
+              </div>
             </div>
           </div>
 
@@ -775,25 +835,42 @@ export function NowView({
             </div>
           )}
 
-          {/* Card 2: Personalized Recommendation + Tiny Start */}
-          <div className="dashboard-card">
+          {/* Recommendation card (emphasized) */}
+          <div className="dashboard-card recommend-card">
             <div className="card-header-row">
               <div className="card-title-group">
                 <span className="feature-icon feature-icon-blue" aria-hidden="true">
                   <Sparkles size={15} strokeWidth={2.1} />
                 </span>
-                <h2 className="card-title">맞춤형 실행 추천</h2>
+                <h2 className="card-title">맞춤 실행 추천</h2>
               </div>
-              {primary && (
+              {mode === 'now' && primary && (
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
                   onClick={() => onNextRecommendation(primary.id)}
+                  disabled={!canSwitchRecommendation}
+                  title={canSwitchRecommendation ? undefined : recommendation.alternativeNote}
                 >
                   <RefreshCw size={13} />
                   다른 추천
                 </button>
               )}
+            </div>
+
+            <div className="segmented-control segmented-control-full" role="tablist" aria-label="추천 보기 모드">
+              {RECOMMEND_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === m.id}
+                  className={`segment-btn ${mode === m.id ? 'active' : ''}`}
+                  onClick={() => setMode(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
             </div>
 
             {status === 'no_tasks' && (
@@ -829,7 +906,7 @@ export function NowView({
               </div>
             )}
 
-            {primary && (
+            {mode === 'now' && primary && (
               <div className="recommend-body">
                 <div className="recommend-task-head">
                   <div className="meta-row">
@@ -845,8 +922,11 @@ export function NowView({
                     >
                       {formatDueBadge(primary.dueDate).label}
                     </span>
-                    <span className="tag">예상 {formatMinutes(primary.estimatedMinutes)}</span>
-                    <span className="tag">필요 집중도 {FOCUS_LABELS[primary.requiredFocus]}</span>
+                    <span className="tag">
+                      예상 {formatMinutes(primary.estimatedMinutes)}
+                      {isEstimateUnconfirmed(primary) && ' (추정)'}
+                    </span>
+                    <span className="tag">필요 에너지 {FOCUS_LABELS[primary.requiredFocus]}</span>
                   </div>
                   <h3 className="recommend-task-title">{primary.title}</h3>
                 </div>
@@ -856,10 +936,21 @@ export function NowView({
                   <p className="recommend-reason-text">{reason}</p>
                 </div>
 
+                <div className="recommend-time-row">
+                  <Clock size={14} aria-hidden="true" />
+                  <span>
+                    권장 실행 <strong>{formatMinutes(recommendation.primaryMinutes)}</strong>
+                    {recommendation.primaryPartial
+                      ? ` · 전체 ${formatMinutes(primary.estimatedMinutes)} 중 일부`
+                      : ''}
+                    {' · '}가용 {formatMinutes(checkIn.availableMinutes)}
+                  </span>
+                </div>
+
                 {primaryFirstStep && (
                   <div className="tiny-preview-box">
                     <div className="tiny-preview-header">
-                      <span className="tiny-preview-label">Tiny Start · 첫 행동</span>
+                      <span className="tiny-preview-label">2분 이내 첫 행동</span>
                       <span className="tiny-preview-count">
                         {primaryDoneSteps}/{primary.steps.length} 완료
                       </span>
@@ -875,7 +966,7 @@ export function NowView({
                     onClick={() => onStartTiny(primary.id)}
                   >
                     <Play size={15} />
-                    실행 시작하기
+                    집중 시작
                   </button>
                   <button
                     type="button"
@@ -887,6 +978,10 @@ export function NowView({
                     {showBarriers ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </button>
                 </div>
+
+                {recommendation.alternativeNote && (
+                  <p className="text-sm-muted">{recommendation.alternativeNote}</p>
+                )}
 
                 {showBarriers && (
                   <div className="barrier-panel">
@@ -982,6 +1077,132 @@ export function NowView({
                           >
                             시작
                           </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {mode === 'top3' && topPicks.length > 0 && (
+              <ol className="priority-list">
+                {topPicks.map((entry, index) => {
+                  const due = formatDueBadge(entry.task.dueDate);
+                  return (
+                    <li key={entry.task.id} className="priority-row">
+                      <span className="priority-rank" aria-label={`${index + 1}순위`}>
+                        {index + 1}
+                      </span>
+                      <div className="priority-main">
+                        <div className="text-strong-14">{entry.task.title}</div>
+                        <div className="meta-row mt-4">
+                          <span className="tag">{entry.task.category}</span>
+                          <span
+                            className={`tag ${
+                              due.urgency === 'overdue'
+                                ? 'tag-overdue'
+                                : due.urgency === 'soon'
+                                  ? 'tag-soon'
+                                  : ''
+                            }`}
+                          >
+                            {due.label}
+                          </span>
+                          <span className="tag">
+                            권장 {formatMinutes(entry.minutes)}
+                            {entry.partial && ' (일부)'}
+                          </span>
+                          {entry.unconfirmed && <span className="tag">예상시간 추정</span>}
+                        </div>
+                        <p className="priority-reason">{entry.reason}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => onStartTiny(entry.task.id)}
+                      >
+                        <Play size={12} />
+                        집중 시작
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            {mode === 'plan' && ranked.length > 0 && (
+              <div className="plan-body">
+                <div className="plan-summary">
+                  <div className="plan-summary-text">
+                    <span>
+                      계획 <strong>{formatMinutes(dayPlan.totalMinutes)}</strong> / 가용{' '}
+                      {formatMinutes(dayPlan.availableMinutes)}
+                    </span>
+                  </div>
+                  <div
+                    className="plan-meter"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={dayPlan.availableMinutes}
+                    aria-valuenow={dayPlan.totalMinutes}
+                    aria-label="가용 시간 대비 계획 시간"
+                  >
+                    <div
+                      className="plan-meter-fill"
+                      style={{
+                        width: `${Math.min(100, (dayPlan.totalMinutes / dayPlan.availableMinutes) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {dayPlan.items.length > 0 ? (
+                  <ol className="priority-list">
+                    {dayPlan.items.map((item, index) => (
+                      <li key={item.task.id} className="priority-row">
+                        <span className="priority-rank" aria-label={`${index + 1}번째`}>
+                          {index + 1}
+                        </span>
+                        <div className="priority-main">
+                          <div className="text-strong-14">{item.task.title}</div>
+                          <div className="meta-row mt-4">
+                            <span className="tag tag-accent">{formatMinutes(item.minutes)}</span>
+                            {item.partial && <span className="tag">일부만 진행</span>}
+                            {item.unconfirmed && <span className="tag">예상시간 추정 · 확인 필요</span>}
+                            <span className="tag">{formatDueBadge(item.task.dueDate).label}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => onStartTiny(item.task.id)}
+                        >
+                          <Play size={12} />
+                          시작
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-sm-muted">
+                    가용 시간 안에 배정할 수 있는 과제가 없습니다. 가용 시간을 늘려 보세요.
+                  </p>
+                )}
+
+                {dayPlan.overflow.length > 0 && (
+                  <div className="alt-compact-section">
+                    <span className="selector-label">지금 가용 시간으로는 어려운 과제</span>
+                    <div className="alt-list">
+                      {dayPlan.overflow.map((o) => (
+                        <div key={o.task.id} className="alt-row">
+                          <div className="min-w-0">
+                            <div className="text-strong-14 alt-title-truncate">{o.task.title}</div>
+                            <p className="priority-reason">
+                              {o.reason}
+                              {o.unconfirmed && ' (예상시간 추정)'}
+                            </p>
+                          </div>
                         </div>
                       ))}
                     </div>

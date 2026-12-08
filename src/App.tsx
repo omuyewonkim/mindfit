@@ -205,6 +205,7 @@ export function App() {
               tasks={data.tasks}
               checkIn={data.checkIn}
               recommendation={recommendation}
+              excludedIds={excludedIds}
               resumeCandidate={resumeCandidate}
               onUpdateCheckIn={updateCheckIn}
               onAddTasks={addTasks}
@@ -212,6 +213,7 @@ export function App() {
               onSetStatus={setTaskStatus}
               onDeleteTask={deleteTask}
               onToggleStep={toggleStepCompletedInLibrary}
+              onAddStep={addCustomStep}
               onStartTiny={(taskId) => handleOpenTinyStart(taskId)}
               onNextRecommendation={handleNextRecommendation}
               onBarrierAction={handleBarrierAction}
@@ -241,6 +243,7 @@ export function App() {
               onDeleteTask={deleteTask}
               onStartTiny={(taskId) => handleOpenTinyStart(taskId)}
               onToggleStep={toggleStepCompletedInLibrary}
+              onAddStep={addCustomStep}
               onGoToBrainDump={() => handleNavigate('brain-dump')}
             />
           )}
