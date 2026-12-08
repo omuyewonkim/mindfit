@@ -1,122 +1,283 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import './App.css';
+import { ActivityView } from './components/ActivityView';
+import { BrainDumpView } from './components/BrainDumpView';
+import { LibraryView } from './components/LibraryView';
+import { MatchView } from './components/MatchView';
+import { NowView } from './components/NowView';
+import { SettingsView } from './components/SettingsView';
+import { Sidebar } from './components/Sidebar';
+import { TinyStartView } from './components/TinyStartView';
+import { useMindFitStore } from './hooks/useMindFitStore';
+import type { AppView, BarrierReason } from './types/mindfit';
+import { recommendTasks } from './utils/recommendation';
 
-function App() {
-  const [count, setCount] = useState(0)
+export function App() {
+  const {
+    data,
+    storageNotice,
+    dismissNotice,
+    updateCheckIn,
+    toggleSidebar,
+    setActiveTaskId,
+    addTasks,
+    updateTask,
+    deleteTask,
+    completeStep,
+    shrinkStep,
+    editStepText,
+    addCustomStep,
+    toggleStepCompletedInLibrary,
+    completeWholeTask,
+    setTaskStatus,
+    loadSampleTasks,
+    importDataJson,
+    resetAllData,
+  } = useMindFitStore();
+
+  const [currentView, setCurrentView] = useState<AppView>('now');
+  const [tinyTaskId, setTinyTaskId] = useState<string | null>(data.activeTaskId);
+  const [autoShrinkFeedback, setAutoShrinkFeedback] = useState<string | null>(null);
+  const [excludedIds, setExcludedIds] = useState<string[]>([]);
+  const [recentShownIds, setRecentShownIds] = useState<string[]>([]);
+
+  const incompleteTasks = useMemo(
+    () => data.tasks.filter((t) => t.status !== 'done'),
+    [data.tasks]
+  );
+
+  const inProgressTasks = useMemo(
+    () => data.tasks.filter((t) => t.status === 'in_progress'),
+    [data.tasks]
+  );
+
+  const resumeCandidate = useMemo(() => {
+    if (data.activeTaskId) {
+      const active = inProgressTasks.find((t) => t.id === data.activeTaskId);
+      if (active) return active;
+    }
+    if (inProgressTasks.length === 0) return null;
+    return [...inProgressTasks].sort((a, b) =>
+      (b.lastTouchedAt ?? b.createdAt).localeCompare(a.lastTouchedAt ?? a.createdAt)
+    )[0];
+  }, [data.activeTaskId, inProgressTasks]);
+
+  const recommendation = useMemo(
+    () => recommendTasks(data.tasks, data.checkIn, excludedIds, recentShownIds),
+    [data.tasks, data.checkIn, excludedIds, recentShownIds]
+  );
+
+  const tinyTask = useMemo(
+    () => data.tasks.find((t) => t.id === tinyTaskId) ?? null,
+    [data.tasks, tinyTaskId]
+  );
+
+  const handleNavigate = (view: AppView) => {
+    setAutoShrinkFeedback(null);
+    setCurrentView(view);
+  };
+
+  const handleOpenTinyStart = (taskId: string, shrinkFeedback: string | null = null) => {
+    setTinyTaskId(taskId);
+    setActiveTaskId(taskId);
+    setAutoShrinkFeedback(shrinkFeedback);
+    setCurrentView('tiny-start');
+  };
+
+  const handleNextRecommendation = (currentTaskId: string) => {
+    setRecentShownIds((prev) => {
+      const next = [currentTaskId, ...prev.filter((id) => id !== currentTaskId)];
+      // Keep enough history to rotate cleanly across active tasks
+      return next.slice(0, Math.max(1, incompleteTasks.length - 1));
+    });
+  };
+
+  const handleBarrierAction = (
+    reason: BarrierReason,
+    taskId: string,
+    newMinutes?: number
+  ) => {
+    if (reason === 'too_hard') {
+      const target = data.tasks.find((t) => t.id === taskId);
+      const firstIncomplete = target?.steps.find((s) => !s.completed);
+      let msg = '부담을 덜 수 있도록 가장 작은 첫 행동을 준비했어요.';
+      if (firstIncomplete) {
+        const res = shrinkStep(taskId, firstIncomplete.id);
+        if (res.changed) {
+          msg = '지금 바로 시작하기 쉽도록 첫 행동을 한 단계 더 작게 줄였어요.';
+        } else if (res.isMinimum) {
+          msg = '이미 가장 작은 시작 단위예요. 이 한 가지만 가볍게 시도해 볼까요?';
+        }
+      }
+      handleOpenTinyStart(taskId, msg);
+      return;
+    }
+
+    if (reason === 'no_time' && newMinutes) {
+      updateCheckIn({ availableMinutes: newMinutes });
+      setRecentShownIds([]);
+      return;
+    }
+
+    if (reason === 'cant_focus') {
+      if (data.checkIn.energy === 'high') {
+        updateCheckIn({ energy: 'medium' });
+        setRecentShownIds([]);
+      } else if (data.checkIn.energy === 'medium') {
+        updateCheckIn({ energy: 'low' });
+        setRecentShownIds([]);
+      } else {
+        // Already at low energy -> shrink step and switch to low-friction Tiny Start
+        const target = data.tasks.find((t) => t.id === taskId);
+        const firstIncomplete = target?.steps.find((s) => !s.completed);
+        if (firstIncomplete) {
+          shrinkStep(taskId, firstIncomplete.id);
+        }
+        handleOpenTinyStart(
+          taskId,
+          '집중이 어려운 상태에 맞춰, 더 적은 에너지로 손댈 수 있는 아주 작은 행동을 꺼냈어요.'
+        );
+      }
+      return;
+    }
+
+    if (reason === 'not_now') {
+      setExcludedIds((prev) => (prev.includes(taskId) ? prev : [...prev, taskId]));
+    }
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app-shell">
+      <Sidebar
+        currentView={currentView}
+        collapsed={data.sidebarCollapsed}
+        activeCount={incompleteTasks.length}
+        inProgressCount={inProgressTasks.length}
+        onNavigate={handleNavigate}
+        onToggleCollapse={toggleSidebar}
+      />
 
-      <div className="ticks"></div>
+      <main className="main-area">
+        {storageNotice && (
+          <div className="notice-banner" role="alert">
+            <span>{storageNotice}</span>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={dismissNotice}
+              aria-label="안내 닫기"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <div className={`main-scroll ${currentView === 'now' ? 'main-scroll-home' : ''}`}>
+          {currentView === 'now' && (
+            <NowView
+              tasks={data.tasks}
+              checkIn={data.checkIn}
+              recommendation={recommendation}
+              resumeCandidate={resumeCandidate}
+              onUpdateCheckIn={updateCheckIn}
+              onAddTasks={addTasks}
+              onUpdateTask={updateTask}
+              onSetStatus={setTaskStatus}
+              onDeleteTask={deleteTask}
+              onToggleStep={toggleStepCompletedInLibrary}
+              onStartTiny={(taskId) => handleOpenTinyStart(taskId)}
+              onNextRecommendation={handleNextRecommendation}
+              onBarrierAction={handleBarrierAction}
+              onResetExclusions={() => setExcludedIds([])}
+              onLoadSamples={loadSampleTasks}
+              onOpenBrainDump={() => handleNavigate('brain-dump')}
+              onOpenLibrary={() => handleNavigate('library')}
+            />
+          )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+          {currentView === 'brain-dump' && (
+            <BrainDumpView
+              existingTasks={data.tasks}
+              onAddTasks={addTasks}
+              onLoadSamples={loadSampleTasks}
+              onGoToLibrary={() => handleNavigate('library')}
+              onGoToNow={() => handleNavigate('now')}
+            />
+          )}
+
+          {currentView === 'library' && (
+            <LibraryView
+              tasks={data.tasks}
+              onAddTasks={addTasks}
+              onUpdateTask={updateTask}
+              onSetStatus={setTaskStatus}
+              onDeleteTask={deleteTask}
+              onStartTiny={(taskId) => handleOpenTinyStart(taskId)}
+              onToggleStep={toggleStepCompletedInLibrary}
+              onGoToBrainDump={() => handleNavigate('brain-dump')}
+            />
+          )}
+
+          {currentView === 'match' && (
+            <MatchView
+              checkIn={data.checkIn}
+              recommendation={recommendation}
+              onStartTiny={(taskId) => handleOpenTinyStart(taskId)}
+              onNextRecommendation={handleNextRecommendation}
+              onBarrierAction={handleBarrierAction}
+              onResetExclusions={() => setExcludedIds([])}
+              onBackToNow={() => handleNavigate('now')}
+              onGoToBrainDump={() => handleNavigate('brain-dump')}
+            />
+          )}
+
+          {currentView === 'tiny-start' && (
+            <TinyStartView
+              key={`${tinyTask?.id ?? 'none'}_${autoShrinkFeedback ?? ''}`}
+              task={tinyTask}
+              autoShrinkFeedback={autoShrinkFeedback}
+              onCompleteStep={completeStep}
+              onShrinkStep={shrinkStep}
+              onEditStepText={editStepText}
+              onAddCustomStep={addCustomStep}
+              onUpdateEstimatedMinutes={(taskId, minutes) =>
+                updateTask(taskId, { estimatedMinutes: minutes })
+              }
+              onCompleteWholeTask={completeWholeTask}
+              onPauseAndGoNow={() => handleNavigate('now')}
+              onPickAnother={() => {
+                if (tinyTask) {
+                  setExcludedIds((prev) =>
+                    prev.includes(tinyTask.id) ? prev : [...prev, tinyTask.id]
+                  );
+                }
+                handleNavigate('now');
+              }}
+              onBackToMatch={() => handleNavigate('now')}
+            />
+          )}
+
+          {currentView === 'activity' && (
+            <ActivityView
+              tasks={data.tasks}
+              logs={data.logs}
+              onResumeTask={(taskId) => handleOpenTinyStart(taskId)}
+              onGoToNow={() => handleNavigate('now')}
+            />
+          )}
+
+          {currentView === 'settings' && (
+            <SettingsView
+              data={data}
+              onImportJson={importDataJson}
+              onResetAll={resetAllData}
+            />
+          )}
+        </div>
+      </main>
+    </div>
+  );
 }
 
-export default App
+export default App;
