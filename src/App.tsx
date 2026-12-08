@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import './App.css';
 import { ActivityView } from './components/ActivityView';
@@ -24,6 +24,9 @@ export function App() {
     addTasks,
     updateTask,
     deleteTask,
+    lastDeleted,
+    undoDelete,
+    dismissDeleted,
     completeStep,
     shrinkStep,
     editStepText,
@@ -41,6 +44,12 @@ export function App() {
   const [autoShrinkFeedback, setAutoShrinkFeedback] = useState<string | null>(null);
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [recentShownIds, setRecentShownIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!lastDeleted) return;
+    const timer = window.setTimeout(dismissDeleted, 8000);
+    return () => window.clearTimeout(timer);
+  }, [lastDeleted, dismissDeleted]);
 
   const incompleteTasks = useMemo(
     () => data.tasks.filter((t) => t.status !== 'done'),
@@ -167,6 +176,23 @@ export function App() {
               className="icon-btn"
               onClick={dismissNotice}
               aria-label="안내 닫기"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
+        {lastDeleted && (
+          <div className="notice-banner" role="status">
+            <span>‘{lastDeleted.task.title}’ 할 일을 삭제했습니다.</span>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={undoDelete}>
+              실행 취소
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={dismissDeleted}
+              aria-label="삭제 안내 닫기"
             >
               <X size={15} />
             </button>

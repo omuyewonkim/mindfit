@@ -14,6 +14,8 @@ import { createId, generateTinySteps } from './scaffolding';
 import { getKstToday } from './date';
 
 export const STORAGE_KEY = 'mindfit_data_v1';
+export const BACKUP_KEY_PREFIX = 'mindfit_data_v1_backup_';
+export const UNTITLED_TASK_TITLE = '제목 없음';
 
 const VALID_CATEGORIES = new Set<TaskCategory>(['회사', '대학원', '개인', '자기계발', '미분류']);
 const VALID_SCOPES = new Set<TaskFilterScope>(['전체', '회사', '대학원', '개인', '자기계발']);
@@ -59,8 +61,9 @@ function sanitizeStep(raw: unknown): TinyStep | null {
 function sanitizeTask(raw: unknown): Task | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
-  if (typeof obj.title !== 'string' || !obj.title.trim()) return null;
-  const title = obj.title.trim();
+  // 제목이 비어 있어도 기존 데이터를 잃지 않도록 대체 제목으로 보존한다.
+  if (typeof obj.title !== 'string') return null;
+  const title = obj.title.trim() || UNTITLED_TASK_TITLE;
 
   const category: TaskCategory = VALID_CATEGORIES.has(obj.category as TaskCategory)
     ? (obj.category as TaskCategory)
@@ -191,22 +194,89 @@ export function validateAndMigrateData(raw: unknown): MindFitData {
 export interface LoadStorageResult {
   data: MindFitData;
   error: string | null;
+  /** true이면 원본을 읽거나 보존하지 못했으므로 자동 저장으로 덮어쓰면 안 된다. */
+  persistBlocked: boolean;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 읽을 수 없는 원본을 별도 키에 복사해 둔다. 성공하면 true. */
+function preserveRawData(raw: string): boolean {
+  try {
+    window.localStorage.setItem(`${BACKUP_KEY_PREFIX}${Date.now()}`, raw);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function loadMindFitData(): LoadStorageResult {
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { data: getDefaultMindFitData(), error: null };
-    }
-    const parsed: unknown = JSON.parse(raw);
-    return { data: validateAndMigrateData(parsed), error: null };
+    raw = window.localStorage.getItem(STORAGE_KEY);
   } catch {
     return {
       data: getDefaultMindFitData(),
-      error: '저장된 데이터를 불러오는 중 문제가 생겨 기본 상태로 시작했습니다.',
+      error: '브라우저 저장소에 접근할 수 없어 변경 내용이 저장되지 않습니다.',
+      persistBlocked: true,
     };
   }
+
+  if (!raw) {
+    return { data: getDefaultMindFitData(), error: null, persistBlocked: false };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+
+  if (isPlainObject(parsed)) {
+    return { data: validateAndMigrateData(parsed), error: null, persistBlocked: false };
+  }
+
+  // 손상된 데이터: 원본을 백업한 뒤에만 기본 상태로 시작한다.
+  const preserved = preserveRawData(raw);
+  return {
+    data: getDefaultMindFitData(),
+    error: preserved
+      ? '저장된 데이터를 읽을 수 없어 기본 상태로 시작했습니다. 원본은 브라우저에 백업해 두었습니다.'
+      : '저장된 데이터를 읽을 수 없고 백업도 실패해, 원본 보호를 위해 이번 접속의 변경 내용은 저장하지 않습니다.',
+    persistBlocked: !preserved,
+  };
+}
+
+export type ParseBackupResult =
+  | { ok: true; data: MindFitData; skipped: number }
+  | { ok: false; message: string };
+
+/** 백업 복원용 엄격 검증. 통과하지 못하면 기존 데이터를 건드리지 않는다. */
+export function parseBackupJson(jsonText: string): ParseBackupResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { ok: false, message: 'JSON 형식이 올바르지 않아 복원하지 않았습니다. 기존 데이터는 그대로예요.' };
+  }
+  const notBackup = '올바른 MindFit 백업 파일이 아니어서 복원하지 않았습니다. 기존 데이터는 그대로예요.';
+  if (!isPlainObject(parsed) || !Array.isArray(parsed.tasks)) {
+    return { ok: false, message: notBackup };
+  }
+  if (parsed.logs !== undefined && !Array.isArray(parsed.logs)) {
+    return { ok: false, message: notBackup };
+  }
+  if (typeof parsed.version === 'number' && parsed.version > 1) {
+    return { ok: false, message: '더 새로운 버전의 백업 파일이라 복원하지 않았습니다. 기존 데이터는 그대로예요.' };
+  }
+  const data = validateAndMigrateData(parsed);
+  if (parsed.tasks.length > 0 && data.tasks.length === 0) {
+    return { ok: false, message: notBackup };
+  }
+  return { ok: true, data, skipped: parsed.tasks.length - data.tasks.length };
 }
 
 export function saveMindFitData(data: MindFitData): string | null {

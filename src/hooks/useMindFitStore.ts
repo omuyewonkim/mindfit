@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ActivityLog,
   EnergyLevel,
@@ -17,8 +17,9 @@ import {
   createSampleTasks,
   getDefaultMindFitData,
   loadMindFitData,
+  parseBackupJson,
   saveMindFitData,
-  validateAndMigrateData,
+  STORAGE_KEY,
 } from '../utils/storage';
 
 export interface NewTaskDraft {
@@ -36,7 +37,15 @@ export function useMindFitStore() {
   const [data, setData] = useState<MindFitData>(initialResult.data);
   const [storageNotice, setStorageNotice] = useState<string | null>(initialResult.error);
 
+  const persistBlockedRef = useRef(initialResult.persistBlocked);
+  const [lastDeleted, setLastDeleted] = useState<{
+    task: Task;
+    index: number;
+    wasActive: boolean;
+  } | null>(null);
+
   useEffect(() => {
+    if (persistBlockedRef.current) return;
     const err = saveMindFitData(data);
     if (err) {
       queueMicrotask(() => setStorageNotice(err));
@@ -103,6 +112,11 @@ export function useMindFitStore() {
   }, []);
 
   const updateTask = useCallback((taskId: string, patch: Partial<Task>) => {
+    if (typeof patch.title === 'string') {
+      const trimmedTitle = patch.title.trim();
+      if (!trimmedTitle) return; // 빈 제목은 저장하지 않는다.
+      patch = { ...patch, title: trimmedTitle };
+    }
     const nowIso = new Date().toISOString();
     setData((prev) => ({
       ...prev,
@@ -118,13 +132,37 @@ export function useMindFitStore() {
     }));
   }, []);
 
-  const deleteTask = useCallback((taskId: string) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== taskId),
-      activeTaskId: prev.activeTaskId === taskId ? null : prev.activeTaskId,
-    }));
-  }, []);
+  const deleteTask = useCallback(
+    (taskId: string) => {
+      const index = data.tasks.findIndex((t) => t.id === taskId);
+      if (index === -1) return;
+      setLastDeleted({
+        task: data.tasks[index],
+        index,
+        wasActive: data.activeTaskId === taskId,
+      });
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.filter((t) => t.id !== taskId),
+        activeTaskId: prev.activeTaskId === taskId ? null : prev.activeTaskId,
+      }));
+    },
+    [data.tasks, data.activeTaskId]
+  );
+
+  const undoDelete = useCallback(() => {
+    if (!lastDeleted) return;
+    const { task, index, wasActive } = lastDeleted;
+    setData((prev) => {
+      if (prev.tasks.some((t) => t.id === task.id)) return prev;
+      const tasks = [...prev.tasks];
+      tasks.splice(Math.min(index, tasks.length), 0, task);
+      return { ...prev, tasks, activeTaskId: wasActive ? task.id : prev.activeTaskId };
+    });
+    setLastDeleted(null);
+  }, [lastDeleted]);
+
+  const dismissDeleted = useCallback(() => setLastDeleted(null), []);
 
   const completeStep = useCallback((taskId: string, stepId: string) => {
     const now = new Date();
@@ -395,21 +433,31 @@ export function useMindFitStore() {
   }, []);
 
   const importDataJson = useCallback((jsonText: string): { ok: boolean; message: string } => {
+    const result = parseBackupJson(jsonText);
+    if (!result.ok) return { ok: false, message: result.message };
+
+    // 복원 직전의 현재 데이터를 별도 키에 보관해 실수로 덮어써도 되돌릴 수 있게 한다.
     try {
-      const parsed: unknown = JSON.parse(jsonText);
-      const migrated = validateAndMigrateData(parsed);
-      setData(migrated);
-      return {
-        ok: true,
-        message: `할 일 ${migrated.tasks.length}개와 실행 기록 ${migrated.logs.length}건을 복원했습니다.`,
-      };
+      window.localStorage.setItem(
+        `${STORAGE_KEY}_before_import`,
+        window.localStorage.getItem(STORAGE_KEY) ?? JSON.stringify(data)
+      );
     } catch {
       return {
         ok: false,
-        message: '올바른 MindFit 백업 JSON 파일이 아닙니다. 파일 형식을 확인해 주세요.',
+        message: '복원 전 현재 데이터를 보관하지 못해 복원하지 않았습니다. 저장 공간을 확인해 주세요.',
       };
     }
-  }, []);
+
+    persistBlockedRef.current = false;
+    setData(result.data);
+    setLastDeleted(null);
+    const skippedNote = result.skipped > 0 ? ` (읽을 수 없는 항목 ${result.skipped}개 제외)` : '';
+    return {
+      ok: true,
+      message: `할 일 ${result.data.tasks.length}개와 실행 기록 ${result.data.logs.length}건을 복원했습니다.${skippedNote}`,
+    };
+  }, [data]);
 
   const resetAllData = useCallback(() => {
     setData(getDefaultMindFitData());
@@ -430,6 +478,9 @@ export function useMindFitStore() {
     addTasks,
     updateTask,
     deleteTask,
+    lastDeleted,
+    undoDelete,
+    dismissDeleted,
     completeStep,
     shrinkStep,
     editStepText,

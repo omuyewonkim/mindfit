@@ -17,6 +17,7 @@ import {
   STATUS_LABELS,
   TASK_CATEGORIES,
 } from '../utils/labels';
+import { TaskTitleInput } from './TaskTitleInput';
 
 interface LibraryViewProps {
   tasks: Task[];
@@ -313,12 +314,11 @@ export function LibraryView({
               <label className="field-label" htmlFor="detail-title">
                 제목
               </label>
-              <input
+              <TaskTitleInput
+                key={selectedTask.id}
                 id="detail-title"
-                type="text"
-                className="input"
                 value={selectedTask.title}
-                onChange={(e) => onUpdateTask(selectedTask.id, { title: e.target.value })}
+                onCommit={(title) => onUpdateTask(selectedTask.id, { title })}
               />
             </div>
 

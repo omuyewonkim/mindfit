@@ -36,6 +36,7 @@ import {
   TIME_PRESETS,
 } from '../utils/labels';
 import type { RecommendationOutput } from '../utils/recommendation';
+import { TaskTitleInput } from './TaskTitleInput';
 
 interface NowViewProps {
   tasks: Task[];
@@ -461,12 +462,11 @@ export function NowView({
                             <label className="field-label" htmlFor={`home-title-${task.id}`}>
                               제목
                             </label>
-                            <input
+                            <TaskTitleInput
+                              key={task.id}
                               id={`home-title-${task.id}`}
-                              type="text"
-                              className="input"
                               value={task.title}
-                              onChange={(e) => onUpdateTask(task.id, { title: e.target.value })}
+                              onCommit={(title) => onUpdateTask(task.id, { title })}
                             />
                           </div>
 
