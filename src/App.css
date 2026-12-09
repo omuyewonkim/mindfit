@@ -1982,3 +1982,228 @@ legend.selector-label {
     padding: 6px 4px;
   }
 }
+
+/* ===== Phase 3: 집중 모드 ===== */
+.focus-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.focus-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.focus-presets {
+  justify-content: center;
+}
+
+.focus-start-row,
+.focus-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.focus-card-blocked {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+.focus-blocked-title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.focus-ring-wrap {
+  position: relative;
+  width: 232px;
+  height: 232px;
+  max-width: 100%;
+}
+
+.focus-ring-track {
+  stroke: var(--bg-selected);
+}
+
+.focus-ring-progress {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 0.4s linear;
+}
+
+.focus-ring-wrap.paused .focus-ring-progress {
+  stroke: var(--text-secondary);
+}
+
+.focus-ring-wrap.reached .focus-ring-progress {
+  stroke: #1f9d63;
+}
+
+.focus-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.focus-clock {
+  font-size: 44px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.focus-clock-label {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.focus-elapsed-line {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.focus-elapsed-line strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-reached-note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--bg-selected);
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+}
+
+.focus-outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.focus-outcome-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.focus-outcome-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+}
+
+.focus-outcome-grid .btn {
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+  padding: 10px 8px;
+}
+
+.focus-outcome-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.focus-adjust {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.session-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 24px;
+  background: var(--bg-selected);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.session-bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  padding: 4px 0;
+}
+
+.session-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: session-pulse 1.6s ease-in-out infinite;
+}
+
+.session-bar.paused .session-dot {
+  background: var(--text-secondary);
+  animation: none;
+}
+
+.session-bar-label {
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.session-bar-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-bar-clock {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes session-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 768px) {
+  .focus-card {
+    padding: 22px 16px;
+  }
+
+  .focus-clock {
+    font-size: 38px;
+  }
+
+  .session-bar {
+    padding: 6px 16px;
+  }
+}

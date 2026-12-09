@@ -9,7 +9,8 @@ import {
   Pencil,
   Plus,
 } from 'lucide-react';
-import type { Task } from '../types/mindfit';
+import type { ActiveFocusSession, SessionOutcome, Task } from '../types/mindfit';
+import { FocusSessionPanel } from './FocusSessionPanel';
 import { formatDueBadge } from '../utils/date';
 import { FOCUS_LABELS, formatMinutes, STATUS_LABELS } from '../utils/labels';
 
@@ -25,6 +26,13 @@ interface TinyStartViewProps {
   onPauseAndGoNow: () => void;
   onPickAnother: () => void;
   onBackToMatch: () => void;
+  activeSession: ActiveFocusSession | null;
+  onStartSession: (targetMinutes: number | null) => void;
+  onPauseSession: () => void;
+  onResumeSession: () => void;
+  onEndSession: (outcome: SessionOutcome, options?: { adjustedMinutes?: number }) => void;
+  onDiscardSession: () => void;
+  onGoToActiveSession: () => void;
 }
 
 export function TinyStartView({
@@ -39,13 +47,47 @@ export function TinyStartView({
   onPauseAndGoNow,
   onPickAnother,
   onBackToMatch,
+  activeSession,
+  onStartSession,
+  onPauseSession,
+  onResumeSession,
+  onEndSession,
+  onDiscardSession,
+  onGoToActiveSession,
 }: TinyStartViewProps) {
-  const [showAllSteps, setShowAllSteps] = useState(false);
+  const [showAllSteps, setShowAllSteps] = useState(true);
   const [editingStepId, setEditingStepId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState('');
   const [newStepText, setNewStepText] = useState('');
   const [feedback, setFeedback] = useState<string | null>(autoShrinkFeedback ?? null);
   const [pausedPanelOpen, setPausedPanelOpen] = useState(false);
+
+  if (!task && activeSession) {
+    return (
+      <section className="dump-section" aria-labelledby="tiny-heading">
+        <div className="page-header">
+          <div>
+            <p className="page-eyebrow">집중 모드</p>
+            <h1 id="tiny-heading" className="page-title">
+              {activeSession.taskTitle}
+            </h1>
+            <p className="page-subtitle">이 과제는 삭제되었지만 진행 중이던 집중은 기록할 수 있어요.</p>
+          </div>
+        </div>
+        <FocusSessionPanel
+        taskId={activeSession.taskId}
+        taskTitle={activeSession.taskTitle}
+        activeSession={activeSession}
+        onStart={onStartSession}
+        onPause={onPauseSession}
+        onResume={onResumeSession}
+        onEnd={onEndSession}
+        onDiscard={onDiscardSession}
+        onGoToActiveSession={onGoToActiveSession}
+      />
+      </section>
+    );
+  }
 
   if (!task) {
     return (
@@ -107,7 +149,7 @@ export function TinyStartView({
     <section className="dump-section" aria-labelledby="tiny-heading">
       <div className="page-header">
         <div>
-          <p className="page-eyebrow">Tiny Start · {task.category}</p>
+          <p className="page-eyebrow">집중 모드 · {task.category}</p>
           <h1 id="tiny-heading" className="page-title">
             {task.title}
           </h1>
@@ -144,6 +186,18 @@ export function TinyStartView({
           홈으로
         </button>
       </div>
+
+      <FocusSessionPanel
+        taskId={task.id}
+        taskTitle={task.title}
+        activeSession={activeSession}
+        onStart={onStartSession}
+        onPause={onPauseSession}
+        onResume={onResumeSession}
+        onEnd={onEndSession}
+        onDiscard={onDiscardSession}
+        onGoToActiveSession={onGoToActiveSession}
+      />
 
       {task.memo && (
         <div className="surface-box compact-box text-sm-muted">
@@ -286,7 +340,7 @@ export function TinyStartView({
           </div>
           <div className="meta-row">
             <button type="button" className="btn btn-primary btn-sm" onClick={onPauseAndGoNow}>
-              컨디션·가용 시간 다시 선택하기 (Now)
+              컨디션·가용 시간 다시 선택하기
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={onPickAnother}>
               다른 과제 추천받기
@@ -351,6 +405,15 @@ export function TinyStartView({
                       </div>
                     ) : (
                       <>
+                        <button
+                          type="button"
+                          className={`check-circle ${step.completed ? 'checked' : ''}`}
+                          onClick={() => !step.completed && onCompleteStep(task.id, step.id)}
+                          disabled={step.completed}
+                          aria-label={step.completed ? '완료된 단계' : `단계 완료: ${step.text}`}
+                        >
+                          {step.completed && <Check size={12} strokeWidth={2.5} />}
+                        </button>
                         <span
                           className={`flex-1 ${step.completed ? 'text-muted-line' : ''}`}
                         >

@@ -29,6 +29,7 @@ interface PreviewDraftItem {
   category: TaskCategory;
   dueDate: string;
   estimatedMinutes: number;
+  estimateConfirmed: boolean;
   requiredFocus: EnergyLevel;
   importance: Importance;
   memo: string;
@@ -47,6 +48,7 @@ export function BrainDumpView({
   const [quickCategory, setQuickCategory] = useState<TaskCategory>('미분류');
   const [quickDueDate, setQuickDueDate] = useState('');
   const [quickMinutes, setQuickMinutes] = useState<number>(30);
+  const [quickMinutesTouched, setQuickMinutesTouched] = useState(false);
   const [quickFocus, setQuickFocus] = useState<EnergyLevel>('medium');
   const [quickImportance, setQuickImportance] = useState<Importance>('medium');
   const [quickMemo, setQuickMemo] = useState('');
@@ -72,6 +74,7 @@ export function BrainDumpView({
         category: quickCategory,
         dueDate: quickDueDate || null,
         estimatedMinutes: quickMinutes,
+        estimateConfirmed: quickMinutesTouched,
         requiredFocus: quickFocus,
         importance: quickImportance,
         memo: quickMemo,
@@ -121,6 +124,7 @@ export function BrainDumpView({
         category: '미분류',
         dueDate: '',
         estimatedMinutes: 30,
+        estimateConfirmed: false,
         requiredFocus: 'medium',
         importance: 'medium',
         memo: '',
@@ -149,6 +153,7 @@ export function BrainDumpView({
         category: item.category,
         dueDate: item.dueDate || null,
         estimatedMinutes: item.estimatedMinutes,
+        estimateConfirmed: item.estimateConfirmed,
         requiredFocus: item.requiredFocus,
         importance: item.importance,
         memo: item.memo,
@@ -286,7 +291,10 @@ export function BrainDumpView({
                   id="quick-min"
                   className="select"
                   value={quickMinutes}
-                  onChange={(e) => setQuickMinutes(Number(e.target.value))}
+                  onChange={(e) => {
+                    setQuickMinutes(Number(e.target.value));
+                    setQuickMinutesTouched(true);
+                  }}
                 >
                   {TIME_PRESETS.map((p) => (
                     <option key={p.minutes} value={p.minutes}>
@@ -440,6 +448,7 @@ export function BrainDumpView({
                           onChange={(e) =>
                             updatePreviewItem(item.key, {
                               estimatedMinutes: Number(e.target.value),
+                              estimateConfirmed: true,
                             })
                           }
                           aria-label="예상 시간"

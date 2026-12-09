@@ -4,6 +4,8 @@ import type {
   EnergyLevel,
   Importance,
   MindFitData,
+  RecommendationEvent,
+  SessionOutcome,
   Task,
   TaskCategory,
   TaskFilterScope,
@@ -13,6 +15,17 @@ import type {
 } from '../types/mindfit';
 import { getKstToday } from '../utils/date';
 import { createId, generateTinySteps, getSmallerStep } from '../utils/scaffolding';
+import {
+  addExposuresInData,
+  discardSessionInData,
+  endSessionInData,
+  pauseSessionInData,
+  resumeSessionInData,
+  startSessionInData,
+  type EndSessionOptions,
+  type ExposureItem,
+  type StartSessionParams,
+} from '../utils/sessions';
 import {
   createSampleTasks,
   getDefaultMindFitData,
@@ -37,6 +50,11 @@ export function useMindFitStore() {
   const [initialResult] = useState(() => loadMindFitData());
   const [data, setData] = useState<MindFitData>(initialResult.data);
   const [storageNotice, setStorageNotice] = useState<string | null>(initialResult.error);
+
+  const dataRef = useRef(data);
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   const persistBlockedRef = useRef(initialResult.persistBlocked);
   const [lastDeleted, setLastDeleted] = useState<{
@@ -212,6 +230,10 @@ export function useMindFitStore() {
       return {
         ...prev,
         activeTaskId: taskId,
+        activeSession:
+          prev.activeSession && prev.activeSession.taskId === taskId
+            ? { ...prev.activeSession, stepsCompleted: prev.activeSession.stepsCompleted + 1 }
+            : prev.activeSession,
         logs: [...newLogs, ...prev.logs],
         tasks: prev.tasks.map((t) => {
           if (t.id !== taskId) return t;
@@ -431,6 +453,27 @@ export function useMindFitStore() {
     });
   }, []);
 
+  /** 진행 중인 세션이 없을 때만 시작한다. 시작했으면 true. */
+  const startSession = useCallback((params: StartSessionParams): boolean => {
+    if (dataRef.current.activeSession) return false;
+    setData((prev) => startSessionInData(prev, params));
+    return true;
+  }, []);
+
+  const pauseSession = useCallback(() => setData((prev) => pauseSessionInData(prev)), []);
+  const resumeSession = useCallback(() => setData((prev) => resumeSessionInData(prev)), []);
+  const discardSession = useCallback(() => setData((prev) => discardSessionInData(prev)), []);
+  const endSession = useCallback(
+    (outcome: SessionOutcome, options?: EndSessionOptions) =>
+      setData((prev) => endSessionInData(prev, outcome, new Date(), options)),
+    []
+  );
+  const recordRecommendationShown = useCallback(
+    (mode: RecommendationEvent['mode'], items: ExposureItem[]) =>
+      setData((prev) => addExposuresInData(prev, mode, items)),
+    []
+  );
+
   const loadSampleTasks = useCallback(() => {
     const samples = createSampleTasks();
     setData((prev) => ({
@@ -495,6 +538,12 @@ export function useMindFitStore() {
     toggleStepCompletedInLibrary,
     completeWholeTask,
     setTaskStatus,
+    startSession,
+    pauseSession,
+    resumeSession,
+    discardSession,
+    endSession,
+    recordRecommendationShown,
     loadSampleTasks,
     importDataJson,
     resetAllData,

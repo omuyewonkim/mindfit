@@ -1,10 +1,12 @@
 import { ArrowRight } from 'lucide-react';
-import type { ActivityLog, Task } from '../types/mindfit';
+import type { ActivityLog, FocusSession, Task } from '../types/mindfit';
+import { formatActualDuration, OUTCOME_LABELS } from '../utils/sessions';
 import { formatKstTime, getKstToday } from '../utils/date';
 
 interface ActivityViewProps {
   tasks: Task[];
   logs: ActivityLog[];
+  sessions: FocusSession[];
   onResumeTask: (taskId: string) => void;
   onGoToNow: () => void;
 }
@@ -18,6 +20,7 @@ const LOG_LABELS: Record<ActivityLog['type'], string> = {
 export function ActivityView({
   tasks,
   logs,
+  sessions,
   onResumeTask,
   onGoToNow,
 }: ActivityViewProps) {
@@ -39,6 +42,9 @@ export function ActivityView({
 
   const inProgressTasks = tasks.filter((t) => t.status === 'in_progress');
   const recentLogs = logs.slice(0, 20);
+  const recentSessions = [...sessions]
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .slice(0, 30);
 
   return (
     <section className="dump-section" aria-labelledby="activity-heading">
@@ -103,6 +109,35 @@ export function ActivityView({
                 </div>
               );
             })}
+          </div>
+        )}
+      </div>
+
+      <div>
+        <h2 className="section-heading">집중 세션 기록 ({sessions.length})</h2>
+        {recentSessions.length === 0 ? (
+          <div className="surface-box text-sm-muted">
+            아직 저장된 집중 세션이 없어요. 과제에서 집중을 시작하고 종료하면 실제 실행시간과 결과가 여기에 기록됩니다.
+          </div>
+        ) : (
+          <div className="log-list">
+            {recentSessions.map((session) => (
+              <div key={session.id} className="log-row">
+                <div className="min-w-0">
+                  <span
+                    className={`tag mr-8 ${session.outcome === 'completed' ? 'tag-accent' : ''}`}
+                  >
+                    {OUTCOME_LABELS[session.outcome]}
+                  </span>
+                  <span className="text-strong-14">{session.taskTitle}</span>
+                  <span className="text-sm-muted ml-6">
+                    — {session.taskCategory ?? '카테고리 미확인'} · 실제 {formatActualDuration(session.actualSeconds)}
+                    {session.timeAdjusted ? ' (직접 입력)' : ''}
+                  </span>
+                </div>
+                <span className="text-meta-time">{formatKstTime(session.startedAt)} 시작</span>
+              </div>
+            ))}
           </div>
         )}
       </div>

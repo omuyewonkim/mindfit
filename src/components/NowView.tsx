@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Check,
   ChevronDown,
@@ -19,6 +19,7 @@ import type {
   BarrierReason,
   EnergyLevel,
   Importance,
+  SessionStartMethod,
   Task,
   TaskCategory,
   TaskStatus,
@@ -59,7 +60,11 @@ interface NowViewProps {
   onDeleteTask: (taskId: string) => void;
   onToggleStep: (taskId: string, stepId: string) => void;
   onAddStep: (taskId: string, text: string) => void;
-  onStartTiny: (taskId: string) => void;
+  onStartTiny: (taskId: string, method?: SessionStartMethod) => void;
+  onRecommendationShown: (
+    mode: RecommendMode,
+    items: { taskId: string; rank: number }[]
+  ) => void;
   onNextRecommendation: (currentTaskId: string) => void;
   onBarrierAction: (reason: BarrierReason, taskId: string, newMinutes?: number) => void;
   onResetExclusions: () => void;
@@ -69,7 +74,7 @@ interface NowViewProps {
 }
 
 type HomeTaskFilter = 'all' | 'active' | 'done';
-type RecommendMode = 'now' | 'top3' | 'plan';
+export type RecommendMode = 'now' | 'top3' | 'plan';
 
 const RECOMMEND_MODES: { id: RecommendMode; label: string }[] = [
   { id: 'now', label: '지금 할 일' },
@@ -91,6 +96,7 @@ export function NowView({
   onToggleStep,
   onAddStep,
   onStartTiny,
+  onRecommendationShown,
   onNextRecommendation,
   onBarrierAction,
   onResetExclusions,
@@ -213,6 +219,18 @@ export function NowView({
   );
   const topPicks = useMemo(() => pickTopPriorities(ranked), [ranked]);
   const dayPlan = useMemo(() => buildDayPlan(ranked, checkIn), [ranked, checkIn]);
+  const shownItems = useMemo(() => {
+    if (mode === 'now') return primary ? [{ taskId: primary.id, rank: 1 }] : [];
+    if (mode === 'top3') return topPicks.map((e, i) => ({ taskId: e.task.id, rank: i + 1 }));
+    return dayPlan.items.map((e, i) => ({ taskId: e.task.id, rank: i + 1 }));
+  }, [mode, primary, topPicks, dayPlan]);
+  const shownKey = `${mode}:${shownItems.map((i) => i.taskId).join(',')}`;
+  useEffect(() => {
+    if (shownItems.length > 0) onRecommendationShown(mode, shownItems);
+    // 노출된 과제 구성이 바뀔 때만 기록한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey]);
+
   const canSwitchRecommendation = ranked.length > 1;
 
   const resumeNextStep = resumeCandidate
@@ -963,7 +981,7 @@ export function NowView({
                   <button
                     type="button"
                     className="btn btn-primary btn-lg flex-1"
-                    onClick={() => onStartTiny(primary.id)}
+                    onClick={() => onStartTiny(primary.id, 'recommended')}
                   >
                     <Play size={15} />
                     집중 시작
@@ -1049,7 +1067,7 @@ export function NowView({
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
-                      onClick={() => onStartTiny(urgentMismatch.id)}
+                      onClick={() => onStartTiny(urgentMismatch.id, 'recommended')}
                     >
                       첫 단계 시작
                     </button>
@@ -1073,7 +1091,7 @@ export function NowView({
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"
-                            onClick={() => onStartTiny(alt.id)}
+                            onClick={() => onStartTiny(alt.id, 'recommended')}
                           >
                             시작
                           </button>
@@ -1120,7 +1138,7 @@ export function NowView({
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        onClick={() => onStartTiny(entry.task.id)}
+                        onClick={() => onStartTiny(entry.task.id, 'recommended')}
                       >
                         <Play size={12} />
                         집중 시작
@@ -1176,7 +1194,7 @@ export function NowView({
                         <button
                           type="button"
                           className="btn btn-secondary btn-sm"
-                          onClick={() => onStartTiny(item.task.id)}
+                          onClick={() => onStartTiny(item.task.id, 'recommended')}
                         >
                           <Play size={12} />
                           시작

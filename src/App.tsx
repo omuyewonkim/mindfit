@@ -8,9 +8,10 @@ import { MatchView } from './components/MatchView';
 import { NowView } from './components/NowView';
 import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
+import { SessionMiniBar } from './components/SessionMiniBar';
 import { TinyStartView } from './components/TinyStartView';
 import { useMindFitStore } from './hooks/useMindFitStore';
-import type { AppView, BarrierReason } from './types/mindfit';
+import type { AppView, BarrierReason, SessionStartMethod } from './types/mindfit';
 import { recommendTasks } from './utils/recommendation';
 
 export function App() {
@@ -27,6 +28,12 @@ export function App() {
     lastDeleted,
     undoDelete,
     dismissDeleted,
+    startSession,
+    pauseSession,
+    resumeSession,
+    discardSession,
+    endSession,
+    recordRecommendationShown,
     completeStep,
     shrinkStep,
     editStepText,
@@ -39,8 +46,14 @@ export function App() {
     resetAllData,
   } = useMindFitStore();
 
-  const [currentView, setCurrentView] = useState<AppView>('now');
-  const [tinyTaskId, setTinyTaskId] = useState<string | null>(data.activeTaskId);
+  // 진행 중이던 세션이 있으면(새로고침/재접속) 바로 집중 화면으로 복귀한다.
+  const [currentView, setCurrentView] = useState<AppView>(() =>
+    data.activeSession ? 'tiny-start' : 'now'
+  );
+  const [tinyTaskId, setTinyTaskId] = useState<string | null>(
+    data.activeSession?.taskId ?? data.activeTaskId
+  );
+  const [startMethod, setStartMethod] = useState<SessionStartMethod>('manual');
   const [autoShrinkFeedback, setAutoShrinkFeedback] = useState<string | null>(null);
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [recentShownIds, setRecentShownIds] = useState<string[]>([]);
@@ -82,12 +95,28 @@ export function App() {
     [data.tasks, tinyTaskId]
   );
 
+  const activeSession = data.activeSession;
+
+  // 진행 중인 세션이 있는 과제의 '전체 과제 완료'는 세션 종료(완료)로 처리해 중복 기록을 막는다.
+  const handleCompleteTask = (taskId: string) => {
+    if (activeSession && activeSession.taskId === taskId) {
+      endSession('completed');
+      return;
+    }
+    completeWholeTask(taskId);
+  };
+
   const handleNavigate = (view: AppView) => {
     setAutoShrinkFeedback(null);
     setCurrentView(view);
   };
 
-  const handleOpenTinyStart = (taskId: string, shrinkFeedback: string | null = null) => {
+  const handleOpenTinyStart = (
+    taskId: string,
+    shrinkFeedback: string | null = null,
+    method: SessionStartMethod = 'manual'
+  ) => {
+    setStartMethod(method);
     setTinyTaskId(taskId);
     setActiveTaskId(taskId);
     setAutoShrinkFeedback(shrinkFeedback);
@@ -119,7 +148,7 @@ export function App() {
           msg = '이미 가장 작은 시작 단위예요. 이 한 가지만 가볍게 시도해 볼까요?';
         }
       }
-      handleOpenTinyStart(taskId, msg);
+      handleOpenTinyStart(taskId, msg, 'recommended');
       return;
     }
 
@@ -145,7 +174,8 @@ export function App() {
         }
         handleOpenTinyStart(
           taskId,
-          '집중이 어려운 상태에 맞춰, 더 적은 에너지로 손댈 수 있는 아주 작은 행동을 꺼냈어요.'
+          '집중이 어려운 상태에 맞춰, 더 적은 에너지로 손댈 수 있는 아주 작은 행동을 꺼냈어요.',
+          'recommended'
         );
       }
       return;
@@ -199,6 +229,15 @@ export function App() {
           </div>
         )}
 
+        {activeSession && !(currentView === 'tiny-start' && tinyTaskId === activeSession.taskId) && (
+          <SessionMiniBar
+            session={activeSession}
+            onOpen={() => handleOpenTinyStart(activeSession.taskId)}
+            onPause={pauseSession}
+            onResume={resumeSession}
+          />
+        )}
+
         <div className={`main-scroll ${currentView === 'now' ? 'main-scroll-home' : ''}`}>
           {currentView === 'now' && (
             <NowView
@@ -214,7 +253,8 @@ export function App() {
               onDeleteTask={deleteTask}
               onToggleStep={toggleStepCompletedInLibrary}
               onAddStep={addCustomStep}
-              onStartTiny={(taskId) => handleOpenTinyStart(taskId)}
+              onStartTiny={(taskId, method) => handleOpenTinyStart(taskId, null, method ?? 'manual')}
+              onRecommendationShown={recordRecommendationShown}
               onNextRecommendation={handleNextRecommendation}
               onBarrierAction={handleBarrierAction}
               onResetExclusions={() => setExcludedIds([])}
@@ -273,7 +313,20 @@ export function App() {
               onUpdateEstimatedMinutes={(taskId, minutes) =>
                 updateTask(taskId, { estimatedMinutes: minutes })
               }
-              onCompleteWholeTask={completeWholeTask}
+              onCompleteWholeTask={handleCompleteTask}
+              activeSession={activeSession}
+              onStartSession={(targetMinutes) => {
+                if (tinyTask) {
+                  startSession({ taskId: tinyTask.id, targetMinutes, startMethod });
+                }
+              }}
+              onPauseSession={pauseSession}
+              onResumeSession={resumeSession}
+              onEndSession={endSession}
+              onDiscardSession={discardSession}
+              onGoToActiveSession={() => {
+                if (activeSession) handleOpenTinyStart(activeSession.taskId);
+              }}
               onPauseAndGoNow={() => handleNavigate('now')}
               onPickAnother={() => {
                 if (tinyTask) {
@@ -291,6 +344,7 @@ export function App() {
             <ActivityView
               tasks={data.tasks}
               logs={data.logs}
+              sessions={data.sessions}
               onResumeTask={(taskId) => handleOpenTinyStart(taskId)}
               onGoToNow={() => handleNavigate('now')}
             />

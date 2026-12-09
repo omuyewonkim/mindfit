@@ -1,5 +1,10 @@
 import type {
+  ActiveFocusSession,
   ActivityLog,
+  FocusSession,
+  RecommendationEvent,
+  SessionOutcome,
+  SessionStartMethod,
   EnergyLevel,
   Importance,
   MindFitData,
@@ -36,6 +41,9 @@ export function getDefaultMindFitData(): MindFitData {
     version: 1,
     tasks: [],
     logs: [],
+    sessions: [],
+    activeSession: null,
+    recommendationEvents: [],
     checkIn: getDefaultCheckIn(),
     activeTaskId: null,
     sidebarCollapsed: false,
@@ -146,6 +154,106 @@ function sanitizeLog(raw: unknown): ActivityLog | null {
   };
 }
 
+const VALID_OUTCOMES = new Set<SessionOutcome>(['completed', 'partial', 'stopped']);
+const VALID_START_METHODS = new Set<SessionStartMethod>(['recommended', 'manual']);
+
+function optEnergy(v: unknown): EnergyLevel | null {
+  return VALID_ENERGY.has(v as EnergyLevel) ? (v as EnergyLevel) : null;
+}
+function optImportance(v: unknown): Importance | null {
+  return VALID_IMPORTANCE.has(v as Importance) ? (v as Importance) : null;
+}
+function optCategory(v: unknown): TaskCategory | null {
+  return VALID_CATEGORIES.has(v as TaskCategory) ? (v as TaskCategory) : null;
+}
+function optStartMethod(v: unknown): SessionStartMethod | null {
+  return VALID_START_METHODS.has(v as SessionStartMethod) ? (v as SessionStartMethod) : null;
+}
+function optPositiveNumber(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+}
+function isIso(v: unknown): v is string {
+  return typeof v === 'string' && !Number.isNaN(new Date(v).getTime());
+}
+
+function sanitizeSession(raw: unknown): FocusSession | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.id !== 'string' || !o.id || typeof o.taskId !== 'string') return null;
+  if (!isIso(o.startedAt) || !isIso(o.endedAt)) return null;
+  if (!VALID_OUTCOMES.has(o.outcome as SessionOutcome)) return null;
+  const seconds =
+    typeof o.actualSeconds === 'number' && Number.isFinite(o.actualSeconds) && o.actualSeconds >= 0
+      ? Math.round(o.actualSeconds)
+      : 0;
+  return {
+    id: o.id,
+    taskId: o.taskId,
+    taskTitle: typeof o.taskTitle === 'string' && o.taskTitle ? o.taskTitle : UNTITLED_TASK_TITLE,
+    taskCategory: optCategory(o.taskCategory),
+    taskImportance: optImportance(o.taskImportance),
+    taskRequiredFocus: optEnergy(o.taskRequiredFocus),
+    taskEstimatedMinutes: optPositiveNumber(o.taskEstimatedMinutes),
+    startedAt: o.startedAt,
+    endedAt: o.endedAt,
+    actualSeconds: seconds,
+    targetMinutes: optPositiveNumber(o.targetMinutes),
+    reachedTarget: typeof o.reachedTarget === 'boolean' ? o.reachedTarget : null,
+    userEnergy: optEnergy(o.userEnergy),
+    outcome: o.outcome as SessionOutcome,
+    startMethod: optStartMethod(o.startMethod),
+    usedTinyStart: typeof o.usedTinyStart === 'boolean' ? o.usedTinyStart : null,
+    ...(o.timeAdjusted === true ? { timeAdjusted: true } : {}),
+  };
+}
+
+function sanitizeActiveSession(raw: unknown): ActiveFocusSession | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.id !== 'string' || !o.id || typeof o.taskId !== 'string') return null;
+  if (!isIso(o.startedAt)) return null;
+  return {
+    id: o.id,
+    taskId: o.taskId,
+    startedAt: o.startedAt,
+    pausedAt: isIso(o.pausedAt) ? o.pausedAt : null,
+    pausedTotalMs:
+      typeof o.pausedTotalMs === 'number' && Number.isFinite(o.pausedTotalMs) && o.pausedTotalMs > 0
+        ? o.pausedTotalMs
+        : 0,
+    targetMinutes: optPositiveNumber(o.targetMinutes),
+    startMethod: optStartMethod(o.startMethod),
+    userEnergy: optEnergy(o.userEnergy),
+    taskTitle: typeof o.taskTitle === 'string' && o.taskTitle ? o.taskTitle : UNTITLED_TASK_TITLE,
+    taskCategory: optCategory(o.taskCategory),
+    taskImportance: optImportance(o.taskImportance),
+    taskRequiredFocus: optEnergy(o.taskRequiredFocus),
+    taskEstimatedMinutes: optPositiveNumber(o.taskEstimatedMinutes),
+    stepsCompleted:
+      typeof o.stepsCompleted === 'number' && o.stepsCompleted > 0 ? Math.floor(o.stepsCompleted) : 0,
+  };
+}
+
+function sanitizeRecommendationEvent(raw: unknown): RecommendationEvent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  if (typeof o.id !== 'string' || typeof o.taskId !== 'string' || !isIso(o.shownAt)) return null;
+  if (o.mode !== 'now' && o.mode !== 'top3' && o.mode !== 'plan') return null;
+  return {
+    id: o.id,
+    taskId: o.taskId,
+    shownAt: o.shownAt,
+    mode: o.mode,
+    rank: typeof o.rank === 'number' && o.rank > 0 ? Math.floor(o.rank) : 1,
+    startedSessionId: typeof o.startedSessionId === 'string' ? o.startedSessionId : null,
+  };
+}
+
+function dedupeById<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
+}
+
 export function validateAndMigrateData(raw: unknown): MindFitData {
   const defaults = getDefaultMindFitData();
   if (!raw || typeof raw !== 'object') return defaults;
@@ -157,6 +265,21 @@ export function validateAndMigrateData(raw: unknown): MindFitData {
 
   const logs = Array.isArray(obj.logs)
     ? obj.logs.map(sanitizeLog).filter((l): l is ActivityLog => l !== null)
+    : [];
+
+  const sessions = Array.isArray(obj.sessions)
+    ? dedupeById(obj.sessions.map(sanitizeSession).filter((x): x is FocusSession => x !== null))
+    : [];
+  const activeCandidate = sanitizeActiveSession(obj.activeSession);
+  // 이미 종료 기록이 있는 세션이 active로 남아 있으면(중복) 버린다.
+  const activeSession =
+    activeCandidate && !sessions.some((x) => x.id === activeCandidate.id) ? activeCandidate : null;
+  const recommendationEvents = Array.isArray(obj.recommendationEvents)
+    ? dedupeById(
+        obj.recommendationEvents
+          .map(sanitizeRecommendationEvent)
+          .filter((x): x is RecommendationEvent => x !== null)
+      )
     : [];
 
   const rawCheckIn =
@@ -188,6 +311,9 @@ export function validateAndMigrateData(raw: unknown): MindFitData {
     version: 1,
     tasks,
     logs,
+    sessions,
+    activeSession,
+    recommendationEvents,
     checkIn,
     activeTaskId,
     sidebarCollapsed: Boolean(obj.sidebarCollapsed),
