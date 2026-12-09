@@ -11,6 +11,7 @@ import {
   type TrendBucket,
 } from '../utils/insights';
 import { ActivityView } from './ActivityView';
+import { InsightHighlights } from './InsightHighlights';
 import { AiInsightPanel } from './AiInsightPanel';
 import { categoryColor } from '../utils/chartColors';
 import {
@@ -158,50 +159,30 @@ export function InsightsView({
       </header>
 
       {showExample && (
-        <div className="alert-box warn row-between" role="status">
+        <div className="example-strip" role="status">
           <span>
-            <strong>{EXAMPLE_DATA_LABEL} 미리보기</strong> · 화면 구성을 보여주기 위한 가상의 기록이에요. 실제 기록이 아니며
-            저장되거나 추천에 반영되지 않아요.
+            <strong>{EXAMPLE_DATA_LABEL}</strong> · 가상의 기록이에요. 저장되거나 추천에 반영되지 않아요.
           </span>
           <button type="button" className="icon-btn" onClick={() => setShowExample(false)} aria-label="예시 데이터 닫기">
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
       )}
 
       {/* 주요 발견 */}
-      <section className="dashboard-card insight-hero">
-        <div className="card-title-group">
-          <span className="feature-icon feature-icon-amber" aria-hidden="true">
-            <Sparkles size={15} strokeWidth={2.1} />
-          </span>
-          <h2 className="card-title">나에 대한 새로운 발견</h2>
-          {showExample && <span className="tag tag-accent">{EXAMPLE_DATA_LABEL}</span>}
-        </div>
-        {insights.main ? (
-          <div className="insight-hero-body">
-            <p className="insight-finding">{insights.main.finding}</p>
-            <div className="insight-hero-grid">
-              <div>
-                <span className="insight-label">근거</span>
-                <p>{insights.main.evidence}</p>
-              </div>
-              <div>
-                <span className="insight-label">다음 실행에 적용해 보기</span>
-                <p>{insights.main.strategy}</p>
-              </div>
-            </div>
-            {insights.others.length > 0 && (
-              <ul className="insight-others">
-                {insights.others.map((o) => (
-                  <li key={o.id}>
-                    <strong>{o.finding}</strong> <span>{o.evidence}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+      {insights.main ? (
+        <InsightHighlights
+          main={insights.main}
+          others={insights.others}
+          stats={stats}
+          exampleLabel={showExample ? EXAMPLE_DATA_LABEL : null}
+        />
+      ) : (
+        <section className="dashboard-card insight-hero">
+          <div className="card-title-group">
+            <h2 className="card-title">나에 대한 새로운 발견</h2>
+            {showExample && <span className="hl-example">{EXAMPLE_DATA_LABEL}</span>}
           </div>
-        ) : (
           <div className="insight-hero-body">
             <p className="insight-finding insight-finding-muted">
               {hasSessions ? '아직 뚜렷한 패턴을 말하기엔 기록이 부족해요.' : '아직 분석할 실행 기록이 없어요.'}
@@ -216,8 +197,8 @@ export function InsightsView({
               </button>
             </div>
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       <AiInsightPanel
         key={`${period}:${stats.sessionCount}:${showExample}`}

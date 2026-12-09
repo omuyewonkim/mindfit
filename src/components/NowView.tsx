@@ -72,7 +72,6 @@ interface NowViewProps {
   onLoadSamples: () => void;
   onOpenBrainDump: () => void;
   onOpenLibrary: () => void;
-  focusingTaskId?: string | null;
 }
 
 type HomeTaskFilter = 'all' | 'active' | 'done';
@@ -109,7 +108,6 @@ export function NowView({
   onLoadSamples,
   onOpenBrainDump,
   onOpenLibrary,
-  focusingTaskId = null,
 }: NowViewProps) {
   // Quick add state
   const [quickTitle, setQuickTitle] = useState('');
@@ -137,10 +135,6 @@ export function NowView({
 
   const totalCount = tasks.length;
   const doneCount = useMemo(() => tasks.filter((t) => t.status === 'done').length, [tasks]);
-  const inProgressCount = useMemo(
-    () => tasks.filter((t) => t.status === 'in_progress').length,
-    [tasks]
-  );
   const incompleteCount = totalCount - doneCount;
 
   const visibleTasks = useMemo(() => {
@@ -256,46 +250,47 @@ export function NowView({
   return (
     <section className="home-dashboard" aria-labelledby="home-heading">
       <header className="home-header">
-        <div className="home-header-title-wrap">
-          <div>
-            <p className="home-date">{todayLabel}</p>
-            <h1 id="home-heading" className="page-title">
-              오늘의 계획
-            </h1>
-            <div className="home-summary" aria-label="오늘의 진행 요약">
-              <span>남은 할 일 <strong>{incompleteCount}</strong></span>
-              <span>진행 중 <strong>{inProgressCount}</strong></span>
-              <span>완료 <strong>{doneCount}</strong></span>
-              {focusingTaskId && (
-                <span className="home-summary-focus">지금 집중 중 <strong>1</strong></span>
-              )}
-            </div>
-            {totalCount > 0 && (
-              <div className="home-progress-row">
-                <div
-                  className="home-progress"
-                  role="progressbar"
-                  aria-label="전체 할 일 중 완료 비율"
-                  aria-valuemin={0}
-                  aria-valuemax={totalCount}
-                  aria-valuenow={doneCount}
-                >
-                  <div className="home-progress-fill" style={{ width: `${(doneCount / totalCount) * 100}%` }} />
-                </div>
-                <span className="home-progress-text">
-                  {doneCount}/{totalCount} 완료
-                </span>
-              </div>
-            )}
-          </div>
+        <div className="home-header-title">
+          <p className="home-date">{todayLabel}</p>
+          <h1 id="home-heading" className="page-title">
+            오늘의 계획
+          </h1>
         </div>
-        <div className="home-header-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenBrainDump}>
-            여러 줄 추가
-          </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenAiOrganize}>
-            AI 정리
-          </button>
+        <div className="home-header-right">
+          {totalCount > 0 && (
+            <div
+              className="home-progress-group"
+              role="img"
+              aria-label={`전체 ${totalCount}개 중 ${doneCount}개 완료, ${Math.round((doneCount / totalCount) * 100)}%`}
+            >
+              <div className="home-ring">
+                <svg viewBox="0 0 56 56" aria-hidden="true">
+                  <circle cx="28" cy="28" r="24" className="home-ring-track" />
+                  <circle
+                    cx="28"
+                    cy="28"
+                    r="24"
+                    className="home-ring-arc"
+                    strokeDasharray={`${(2 * Math.PI * 24 * doneCount) / totalCount} ${2 * Math.PI * 24}`}
+                    transform="rotate(-90 28 28)"
+                  />
+                </svg>
+                <span>{Math.round((doneCount / totalCount) * 100)}%</span>
+              </div>
+              <div className="home-progress-copy">
+                <strong>완료 {doneCount}건</strong>
+                <span>전체 {totalCount}건 중</span>
+              </div>
+            </div>
+          )}
+          <div className="home-header-actions">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenBrainDump}>
+              여러 줄 추가
+            </button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={onOpenAiOrganize}>
+              AI 정리
+            </button>
+          </div>
         </div>
       </header>
 
@@ -324,7 +319,7 @@ export function NowView({
                     className={`segment-btn ${taskFilter === 'active' ? 'active' : ''}`}
                     onClick={() => setTaskFilter('active')}
                   >
-                    할 일 ({incompleteCount})
+                    할 일 {incompleteCount}
                   </button>
                   <button
                     type="button"
@@ -333,7 +328,7 @@ export function NowView({
                     className={`segment-btn ${taskFilter === 'all' ? 'active' : ''}`}
                     onClick={() => setTaskFilter('all')}
                   >
-                    전체 ({totalCount})
+                    전체 {totalCount}
                   </button>
                   <button
                     type="button"
@@ -342,7 +337,7 @@ export function NowView({
                     className={`segment-btn ${taskFilter === 'done' ? 'active' : ''}`}
                     onClick={() => setTaskFilter('done')}
                   >
-                    완료 ({doneCount})
+                    완료 {doneCount}
                   </button>
                 </div>
 
@@ -352,7 +347,7 @@ export function NowView({
                   onChange={(e) => setCategoryFilter(e.target.value as '전체' | TaskCategory)}
                   aria-label="카테고리 필터"
                 >
-                  <option value="전체">카테고리: 전체</option>
+                  <option value="전체">모든 카테고리</option>
                   {TASK_CATEGORIES.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -484,7 +479,7 @@ export function NowView({
                     <div
                       key={task.id}
                       role="listitem"
-                      className={`home-task-item ${isSelected ? 'selected' : ''}`}
+                      className={`home-task-item ${isSelected ? 'selected' : ''} ${task.status === 'done' ? 'is-done' : ''}`}
                     >
                       <div className="home-task-row">
                         <button
@@ -807,9 +802,6 @@ export function NowView({
                     );
                   })}
                 </div>
-                <p className="energy-desc">
-                  {ENERGY_OPTIONS.find((o) => o.value === checkIn.energy)?.userLabel}
-                </p>
               </div>
 
               <div className="checkin-row" role="group" aria-label="가용 시간">

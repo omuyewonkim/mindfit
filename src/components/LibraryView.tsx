@@ -145,7 +145,7 @@ export function LibraryView({
           onChange={(e) => setCategoryFilter(e.target.value as '전체' | TaskCategory)}
           aria-label="카테고리 필터"
         >
-          <option value="전체">카테고리: 전체</option>
+          <option value="전체">모든 카테고리</option>
           {TASK_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c}

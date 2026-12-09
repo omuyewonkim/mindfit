@@ -45,7 +45,7 @@ export function AiInsightPanel({ stats, period, ruleInsights, aiAvailable, isExa
   };
 
   return (
-    <div className="dashboard-card ai-section ai-section-card">
+    <div className="dashboard-card ai-section ai-section-card ai-compact">
       <div className="ai-section-head">
         <span className="ai-section-title">
           AI 해석

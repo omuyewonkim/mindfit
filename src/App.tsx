@@ -268,7 +268,6 @@ export function App() {
               recommendation={recommendation}
               excludedIds={excludedIds}
               personalPattern={personalPattern}
-              focusingTaskId={activeSession?.taskId ?? null}
               aiAvailable={aiAvailable}
               onOpenSettings={() => handleNavigate('settings')}
               onOpenAiOrganize={() => {
