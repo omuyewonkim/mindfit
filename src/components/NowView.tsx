@@ -1197,7 +1197,7 @@ export function NowView({
                           onClick={() => onStartTiny(item.task.id, 'recommended')}
                         >
                           <Play size={12} />
-                          시작
+                          집중 시작
                         </button>
                       </li>
                     ))}

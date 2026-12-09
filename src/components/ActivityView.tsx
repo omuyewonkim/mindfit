@@ -9,6 +9,8 @@ interface ActivityViewProps {
   sessions: FocusSession[];
   onResumeTask: (taskId: string) => void;
   onGoToNow: () => void;
+  /** 나의 인사이트 화면 안에 포함될 때 자체 페이지 헤더를 숨긴다. */
+  embedded?: boolean;
 }
 
 const LOG_LABELS: Record<ActivityLog['type'], string> = {
@@ -23,6 +25,7 @@ export function ActivityView({
   sessions,
   onResumeTask,
   onGoToNow,
+  embedded = false,
 }: ActivityViewProps) {
   const todayKst = getKstToday();
 
@@ -48,21 +51,28 @@ export function ActivityView({
 
   return (
     <section className="dump-section" aria-labelledby="activity-heading">
-      <div className="page-header">
-        <div>
-          <p className="page-eyebrow">Activity</p>
-          <h1 id="activity-heading" className="page-title">
-            실행 기록
-          </h1>
-          <p className="page-subtitle">
-            완벽한 완료만이 아니라, 오늘 작게 시작한 모든 발걸음을 차분하게 남겨둡니다.
-          </p>
+      {embedded ? (
+        <div className="insight-activity-head">
+          <h2 id="activity-heading" className="card-title">실행 기록</h2>
+          <p className="text-sm-muted">저장된 집중 세션과 작은 행동 기록을 그대로 확인할 수 있어요.</p>
         </div>
-        <button type="button" className="btn btn-primary btn-sm" onClick={onGoToNow}>
-          지금 시작하기
-          <ArrowRight size={14} />
-        </button>
-      </div>
+      ) : (
+        <div className="page-header">
+          <div>
+            <p className="page-eyebrow">Activity</p>
+            <h1 id="activity-heading" className="page-title">
+              실행 기록
+            </h1>
+            <p className="page-subtitle">
+              완벽한 완료만이 아니라, 오늘 작게 시작한 모든 발걸음을 차분하게 남겨둡니다.
+            </p>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onGoToNow}>
+            지금 시작하기
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
 
       <div className="activity-summary-grid">
         <div className="summary-tile">

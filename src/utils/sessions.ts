@@ -8,6 +8,7 @@ import type {
   SessionStartMethod,
 } from '../types/mindfit';
 import { getKstToday } from './date';
+import { isEstimateUnconfirmed } from './recommendation';
 import { createId } from './scaffolding';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -94,6 +95,7 @@ export function startSessionInData(
     taskImportance: task.importance,
     taskRequiredFocus: task.requiredFocus,
     taskEstimatedMinutes: task.estimatedMinutes,
+    taskEstimateConfirmed: !isEstimateUnconfirmed(task),
     stepsCompleted: 0,
   };
 
@@ -169,6 +171,7 @@ export function endSessionInData(
     taskImportance: active.taskImportance,
     taskRequiredFocus: active.taskRequiredFocus,
     taskEstimatedMinutes: active.taskEstimatedMinutes,
+    taskEstimateConfirmed: active.taskEstimateConfirmed,
     startedAt: active.startedAt,
     endedAt: nowIso,
     actualSeconds: Math.round(actualMs / 1000),

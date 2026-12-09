@@ -78,6 +78,8 @@ export interface ActiveFocusSession {
   taskImportance: Importance | null;
   taskRequiredFocus: EnergyLevel | null;
   taskEstimatedMinutes: number | null;
+  /** 실행 당시 예상시간을 사용자가 직접 정했는지. 알 수 없으면 null. */
+  taskEstimateConfirmed: boolean | null;
   /** 세션 중 완료한 세부 단계 수. */
   stepsCompleted: number;
 }
@@ -92,6 +94,7 @@ export interface FocusSession {
   taskRequiredFocus: EnergyLevel | null;
   /** 과제의 최초(실행 당시) 예상 소요시간(분). */
   taskEstimatedMinutes: number | null;
+  taskEstimateConfirmed: boolean | null;
   startedAt: string;
   endedAt: string;
   /** 일시정지를 제외한 실제 실행시간(초). */

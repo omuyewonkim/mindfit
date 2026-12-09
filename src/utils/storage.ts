@@ -194,6 +194,7 @@ function sanitizeSession(raw: unknown): FocusSession | null {
     taskImportance: optImportance(o.taskImportance),
     taskRequiredFocus: optEnergy(o.taskRequiredFocus),
     taskEstimatedMinutes: optPositiveNumber(o.taskEstimatedMinutes),
+    taskEstimateConfirmed: typeof o.taskEstimateConfirmed === 'boolean' ? o.taskEstimateConfirmed : null,
     startedAt: o.startedAt,
     endedAt: o.endedAt,
     actualSeconds: seconds,
@@ -229,6 +230,7 @@ function sanitizeActiveSession(raw: unknown): ActiveFocusSession | null {
     taskImportance: optImportance(o.taskImportance),
     taskRequiredFocus: optEnergy(o.taskRequiredFocus),
     taskEstimatedMinutes: optPositiveNumber(o.taskEstimatedMinutes),
+    taskEstimateConfirmed: typeof o.taskEstimateConfirmed === 'boolean' ? o.taskEstimateConfirmed : null,
     stepsCompleted:
       typeof o.stepsCompleted === 'number' && o.stepsCompleted > 0 ? Math.floor(o.stepsCompleted) : 0,
   };

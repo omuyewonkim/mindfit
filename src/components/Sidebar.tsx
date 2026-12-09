@@ -1,5 +1,5 @@
 import {
-  Activity,
+  BarChart3,
   Home,
   ListTodo,
   PanelLeftClose,
@@ -29,7 +29,7 @@ const MAIN_NAV: NavItemConfig[] = [
   { id: 'now', label: '홈', mobileLabel: '홈', icon: Home },
   { id: 'library', label: '모든 할 일', mobileLabel: '할 일', icon: ListTodo },
   { id: 'brain-dump', label: '여러 줄 추가', mobileLabel: '추가', icon: PlusCircle },
-  { id: 'activity', label: '실행 기록', mobileLabel: '기록', icon: Activity },
+  { id: 'activity', label: '나의 인사이트', mobileLabel: '인사이트', icon: BarChart3 },
 ];
 
 export function Sidebar({

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import './App.css';
-import { ActivityView } from './components/ActivityView';
+import { InsightsView } from './components/InsightsView';
 import { BrainDumpView } from './components/BrainDumpView';
 import { LibraryView } from './components/LibraryView';
 import { MatchView } from './components/MatchView';
@@ -341,10 +341,11 @@ export function App() {
           )}
 
           {currentView === 'activity' && (
-            <ActivityView
+            <InsightsView
               tasks={data.tasks}
               logs={data.logs}
               sessions={data.sessions}
+              recommendationEvents={data.recommendationEvents}
               onResumeTask={(taskId) => handleOpenTinyStart(taskId)}
               onGoToNow={() => handleNavigate('now')}
             />
