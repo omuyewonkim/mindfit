@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import { callAi } from '../ai/client';
 import { buildInterpretRequest } from '../ai/payloads';
 import type { InterpretResponse } from '../types/ai';
@@ -49,7 +48,7 @@ export function AiInsightPanel({ stats, period, ruleInsights, aiAvailable, isExa
     <div className="dashboard-card ai-section ai-section-card">
       <div className="ai-section-head">
         <span className="ai-section-title">
-          <Sparkles size={14} aria-hidden="true" /> AI 해석
+          AI 해석
         </span>
         <button
           type="button"

@@ -33,9 +33,9 @@ interface InsightsViewProps {
 }
 
 const ENERGY_LABEL: Record<string, string> = {
-  low: '🪫 낮음',
-  medium: '🙂 보통',
-  high: '⚡ 높음',
+  low: '낮음',
+  medium: '보통',
+  high: '높음',
   unknown: '에너지 미기록',
 };
 const MODE_LABEL: Record<string, string> = {

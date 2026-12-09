@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Play, Sparkles } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { callAi } from '../ai/client';
 import { buildCoachRequest } from '../ai/payloads';
 import type { CoachResponse } from '../types/ai';
@@ -61,7 +61,7 @@ export function AiCoachSection({
     <div className="ai-section">
       <div className="ai-section-head">
         <span className="ai-section-title">
-          <Sparkles size={14} aria-hidden="true" /> AI 실행 코치
+          AI 실행 코치
         </span>
         <button
           type="button"

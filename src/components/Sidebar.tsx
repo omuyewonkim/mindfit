@@ -55,9 +55,6 @@ export function Sidebar({
                 onClick={() => onNavigate('now')}
                 aria-label="MindFit 홈으로 이동"
               >
-                <span className="brand-icon" aria-hidden="true">
-                  M
-                </span>
                 <span className="brand-name">MindFit</span>
               </button>
             )}
@@ -123,9 +120,6 @@ export function Sidebar({
           className="brand-mark"
           onClick={() => onNavigate('now')}
         >
-          <span className="brand-icon" aria-hidden="true">
-            M
-          </span>
           <span className="brand-name">MindFit</span>
         </button>
         <button

@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { Download, RotateCcw, Sparkles, Upload } from 'lucide-react';
+import { Download, RotateCcw, Upload } from 'lucide-react';
 import { AI_LOCAL_DAILY_LIMIT, AI_USAGE_KEY } from '../ai/client';
 import { clearAiSettings, type AiSettings } from '../ai/settings';
 import type { MindFitData } from '../types/mindfit';
@@ -121,7 +121,7 @@ export function SettingsView({ data, onImportJson, onResetAll, aiSettings, onCha
 
       <div className="card-box dump-section gap-12">
         <h2 className="section-heading mb-0">
-          <Sparkles size={15} aria-hidden="true" /> AI 기능 (실습용·선택)
+          AI 기능 (실습용·선택)
         </h2>
         <p className="text-sm-muted">
           AI 할 일 정리, AI 실행 코치, AI 인사이트 해석을 사용할 수 있어요. 켜지 않으면 아무 데이터도 전송되지 않고,

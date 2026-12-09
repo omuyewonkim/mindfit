@@ -3,14 +3,10 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  Clock,
-  Layers,
-  ListTodo,
   Play,
   Plus,
   RefreshCw,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -241,6 +237,15 @@ export function NowView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shownKey]);
 
+  const [todayLabel] = useState(() =>
+    new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      month: 'long',
+      day: 'numeric',
+      weekday: 'long',
+    }).format(new Date())
+  );
+
   const canSwitchRecommendation = ranked.length > 1;
 
   const resumeNextStep = resumeCandidate
@@ -251,25 +256,35 @@ export function NowView({
     <section className="home-dashboard" aria-labelledby="home-heading">
       <header className="home-header">
         <div className="home-header-title-wrap">
-          <span className="feature-icon feature-icon-blue" aria-hidden="true">
-            <Layers size={16} strokeWidth={2.1} />
-          </span>
           <div>
+            <p className="home-date">{todayLabel}</p>
             <h1 id="home-heading" className="page-title">
-              홈
+              오늘의 계획
             </h1>
-            <p className="page-subtitle">
-              남은 할 일 {incompleteCount}건 · 진행 중 {inProgressCount}건 · 완료 {doneCount}건
-            </p>
+            <div className="home-summary" aria-label="오늘의 진행 요약">
+              <span>남은 할 일 <strong>{incompleteCount}</strong></span>
+              <span>진행 중 <strong>{inProgressCount}</strong></span>
+              <span>완료 <strong>{doneCount}</strong></span>
+            </div>
+            {totalCount > 0 && (
+              <div
+                className="home-progress"
+                role="progressbar"
+                aria-label="전체 할 일 중 완료 비율"
+                aria-valuemin={0}
+                aria-valuemax={totalCount}
+                aria-valuenow={doneCount}
+              >
+                <div className="home-progress-fill" style={{ width: `${(doneCount / totalCount) * 100}%` }} />
+              </div>
+            )}
           </div>
         </div>
         <div className="meta-row">
           <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenBrainDump}>
-            <Plus size={14} />
             여러 줄 추가
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenAiOrganize}>
-            <Sparkles size={14} />
             AI 정리
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenLibrary}>
@@ -284,11 +299,8 @@ export function NowView({
           <div className="dashboard-card">
             <div className="card-header-row">
               <div className="card-title-group">
-                <span className="feature-icon feature-icon-emerald" aria-hidden="true">
-                  <ListTodo size={15} strokeWidth={2.1} />
-                </span>
-                <h2 className="card-title">전체 할 일</h2>
-                <span className="count-pill">{visibleTasks.length}</span>
+                <h2 className="card-title">할 일</h2>
+                <span className="count-text">{visibleTasks.length}</span>
               </div>
 
             </div>
@@ -499,34 +511,34 @@ export function NowView({
                               {task.title}
                             </span>
                             {isPrimaryRecommended && task.status !== 'done' && (
-                              <span className="tag tag-accent">추천</span>
+                              <span className="task-flag">추천</span>
                             )}
                             {task.status === 'in_progress' && (
-                              <span className="tag tag-accent">{STATUS_LABELS[task.status]}</span>
+                              <span className="task-flag">{STATUS_LABELS[task.status]}</span>
                             )}
                           </div>
 
                           <div className="home-task-meta">
-                            <span className="tag">{task.category}</span>
+                            <span>{task.category}</span>
                             {task.dueDate && (
                               <span
-                                className={`tag ${
+                                className={
                                   dueBadge.urgency === 'overdue'
-                                    ? 'tag-overdue'
+                                    ? 'due-overdue'
                                     : dueBadge.urgency === 'soon'
-                                      ? 'tag-soon'
+                                      ? 'due-soon'
                                       : ''
-                                }`}
+                                }
                               >
                                 {dueBadge.label}
                               </span>
                             )}
-                            <span className="tag">
+                            <span>
                               {formatMinutes(task.estimatedMinutes)}
                               {isEstimateUnconfirmed(task) && ' (추정)'}
                             </span>
                             {task.steps.length > 0 && (
-                              <span className="home-step-count">
+                              <span>
                                 단계 {completedSteps}/{task.steps.length}
                               </span>
                             )}
@@ -541,7 +553,6 @@ export function NowView({
                               onClick={() => onStartTiny(task.id)}
                               title="작게 시작하기"
                             >
-                              <Play size={12} />
                               시작
                             </button>
                           )}
@@ -757,30 +768,27 @@ export function NowView({
           {/* Compact current-state card */}
           <div className="dashboard-card checkin-card">
             <div className="card-title-group">
-              <span className="feature-icon feature-icon-amber" aria-hidden="true">
-                <Clock size={15} strokeWidth={2.1} />
-              </span>
               <h2 className="card-title">현재 상태</h2>
             </div>
 
             <div className="checkin-stack">
               <div className="checkin-row" role="group" aria-label="현재 에너지">
                 <span className="selector-label">에너지</span>
-                <div className="energy-grid">
-                  {ENERGY_OPTIONS.map((opt) => {
+                <div className="energy-meter" role="radiogroup" aria-label="현재 에너지">
+                  {ENERGY_OPTIONS.map((opt, idx) => {
+                    const selectedIdx = ENERGY_OPTIONS.findIndex((o) => o.value === checkIn.energy);
                     const selected = checkIn.energy === opt.value;
                     return (
                       <button
                         key={opt.value}
                         type="button"
-                        aria-pressed={selected}
-                        className={`energy-option-btn ${selected ? 'selected' : ''}`}
+                        role="radio"
+                        aria-checked={selected}
+                        className={`energy-step ${idx <= selectedIdx ? 'filled' : ''} ${selected ? 'selected' : ''}`}
                         onClick={() => onUpdateCheckIn({ energy: opt.value })}
                       >
-                        <span className="energy-emoji" aria-hidden="true">
-                          {opt.emoji}
-                        </span>
-                        <span className="energy-text">{opt.userLabel}</span>
+                        <span className="energy-bar" aria-hidden="true" />
+                        <span className="energy-text">{opt.taskLabel}</span>
                       </button>
                     );
                   })}
@@ -871,9 +879,6 @@ export function NowView({
           <div className="dashboard-card recommend-card">
             <div className="card-header-row">
               <div className="card-title-group">
-                <span className="feature-icon feature-icon-blue" aria-hidden="true">
-                  <Sparkles size={15} strokeWidth={2.1} />
-                </span>
                 <h2 className="card-title">맞춤 실행 추천</h2>
               </div>
               {mode === 'now' && primary && (
@@ -941,43 +946,41 @@ export function NowView({
             {mode === 'now' && primary && (
               <div className="recommend-body">
                 <div className="recommend-task-head">
-                  <div className="meta-row">
-                    <span className="tag tag-accent">{primary.category}</span>
+                  <span className="recommend-eyebrow">지금, 이 일부터</span>
+                  <h3 className="recommend-task-title">{primary.title}</h3>
+                  <p className="recommend-sub">
+                    <span>{primary.category}</span>
                     <span
-                      className={`tag ${
+                      className={
                         formatDueBadge(primary.dueDate).urgency === 'overdue'
-                          ? 'tag-overdue'
+                          ? 'due-overdue'
                           : formatDueBadge(primary.dueDate).urgency === 'soon'
-                            ? 'tag-soon'
+                            ? 'due-soon'
                             : ''
-                      }`}
+                      }
                     >
                       {formatDueBadge(primary.dueDate).label}
                     </span>
-                    <span className="tag">
+                    <span>
                       예상 {formatMinutes(primary.estimatedMinutes)}
                       {isEstimateUnconfirmed(primary) && ' (추정)'}
                     </span>
-                    <span className="tag">필요 에너지 {FOCUS_LABELS[primary.requiredFocus]}</span>
-                  </div>
-                  <h3 className="recommend-task-title">{primary.title}</h3>
-                </div>
-
-                <div className="recommend-reason-box">
-                  <span className="recommend-reason-label">추천 이유</span>
-                  <p className="recommend-reason-text">{reason}</p>
+                    <span>필요 에너지 {FOCUS_LABELS[primary.requiredFocus]}</span>
+                  </p>
                 </div>
 
                 <div className="recommend-time-row">
-                  <Clock size={14} aria-hidden="true" />
-                  <span>
-                    권장 실행 <strong>{formatMinutes(recommendation.primaryMinutes)}</strong>
+                  <span className="recommend-time-label">권장 실행</span>
+                  <strong className="recommend-time-value">{formatMinutes(recommendation.primaryMinutes)}</strong>
+                  <span className="recommend-time-note">
                     {recommendation.primaryPartial
-                      ? ` · 전체 ${formatMinutes(primary.estimatedMinutes)} 중 일부`
+                      ? `전체 ${formatMinutes(primary.estimatedMinutes)} 중 일부 · `
                       : ''}
-                    {' · '}가용 {formatMinutes(checkIn.availableMinutes)}
+                    가용 {formatMinutes(checkIn.availableMinutes)}
                   </span>
                 </div>
+
+                <p className="recommend-reason-text">{reason}</p>
 
                 {recommendation.personalized && (
                   <p className="text-sm-muted">내 실행 기록을 보조 정보로 반영했어요. 마감과 중요도가 우선이에요.</p>
@@ -1001,7 +1004,6 @@ export function NowView({
                     className="btn btn-primary btn-lg flex-1"
                     onClick={() => onStartTiny(primary.id, 'recommended')}
                   >
-                    <Play size={15} />
                     집중 시작
                   </button>
                   <button

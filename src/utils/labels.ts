@@ -12,13 +12,12 @@ export const NOW_SCOPES: TaskFilterScope[] = ['전체', '회사', '대학원', '
 
 export const ENERGY_OPTIONS: {
   value: EnergyLevel;
-  emoji: string;
   userLabel: string;
   taskLabel: string;
 }[] = [
-  { value: 'low', emoji: '🪫', userLabel: '조금 지쳤어요', taskLabel: '낮음' },
-  { value: 'medium', emoji: '🙂', userLabel: '평소와 같아요', taskLabel: '보통' },
-  { value: 'high', emoji: '⚡', userLabel: '집중할 수 있어요', taskLabel: '높음' },
+  { value: 'low', userLabel: '조금 지쳤어요', taskLabel: '낮음' },
+  { value: 'medium', userLabel: '평소와 같아요', taskLabel: '보통' },
+  { value: 'high', userLabel: '집중할 수 있어요', taskLabel: '높음' },
 ];
 
 export const TIME_PRESETS = [
