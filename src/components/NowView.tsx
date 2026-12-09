@@ -5,7 +5,6 @@ import {
   ChevronUp,
   Play,
   Plus,
-  RefreshCw,
   SlidersHorizontal,
   Trash2,
   X,
@@ -889,7 +888,7 @@ export function NowView({
                   disabled={!canSwitchRecommendation}
                   title={canSwitchRecommendation ? undefined : recommendation.alternativeNote}
                 >
-                  <RefreshCw size={13} />
+                  
                   다른 추천
                 </button>
               )}
@@ -943,58 +942,72 @@ export function NowView({
               </div>
             )}
 
-            {mode === 'now' && primary && (
+            {mode === 'now' && primary && (() => {
+              const due = formatDueBadge(primary.dueDate);
+              const urgent = due.urgency === 'overdue' || due.urgency === 'soon';
+              const ringRatio =
+                primary.estimatedMinutes > 0 &&
+                !isEstimateUnconfirmed(primary) &&
+                recommendation.primaryPartial
+                  ? Math.min(1, recommendation.primaryMinutes / primary.estimatedMinutes)
+                  : null;
+              const R = 44;
+              const C = 2 * Math.PI * R;
+              return (
               <div className="recommend-body">
-                <div className="recommend-task-head">
-                  <span className="recommend-eyebrow">지금, 이 일부터</span>
-                  <h3 className="recommend-task-title">{primary.title}</h3>
-                  <p className="recommend-sub">
-                    <span>{primary.category}</span>
-                    <span
-                      className={
-                        formatDueBadge(primary.dueDate).urgency === 'overdue'
-                          ? 'due-overdue'
-                          : formatDueBadge(primary.dueDate).urgency === 'soon'
-                            ? 'due-soon'
-                            : ''
-                      }
-                    >
-                      {formatDueBadge(primary.dueDate).label}
-                    </span>
-                    <span>
-                      예상 {formatMinutes(primary.estimatedMinutes)}
-                      {isEstimateUnconfirmed(primary) && ' (추정)'}
-                    </span>
-                    <span>필요 에너지 {FOCUS_LABELS[primary.requiredFocus]}</span>
-                  </p>
+                <div className="reco-main">
+                  <div className="reco-main-text">
+                    {urgent && (
+                      <span className={due.urgency === 'overdue' ? 'due-overdue reco-urgent' : 'due-soon reco-urgent'}>
+                        마감 임박 · {due.label}
+                      </span>
+                    )}
+                    <h3 className="reco-title">{primary.title}</h3>
+                    <p className="reco-sub">
+                      {primary.category}
+                      {!urgent && due.label ? ` · ${due.label}` : ''}
+                      {` · 예상 ${formatMinutes(primary.estimatedMinutes)}${isEstimateUnconfirmed(primary) ? ' (추정)' : ''}`}
+                      {` · 필요 에너지 ${FOCUS_LABELS[primary.requiredFocus]}`}
+                    </p>
+                  </div>
+                  <div
+                    className="reco-ring"
+                    role="img"
+                    aria-label={`권장 실행 ${formatMinutes(recommendation.primaryMinutes)}${
+                      ringRatio !== null ? `, 전체 예상시간 ${formatMinutes(primary.estimatedMinutes)} 중 일부` : ''
+                    }`}
+                  >
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                      <circle cx="50" cy="50" r={R} className="reco-ring-track" />
+                      {ringRatio !== null && (
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r={R}
+                          className="reco-ring-arc"
+                          strokeDasharray={`${C * ringRatio} ${C}`}
+                          transform="rotate(-90 50 50)"
+                        />
+                      )}
+                    </svg>
+                    <div className="reco-ring-label">
+                      <strong>{recommendation.primaryMinutes}</strong>
+                      <span>분 권장</span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="recommend-time-row">
-                  <span className="recommend-time-label">권장 실행</span>
-                  <strong className="recommend-time-value">{formatMinutes(recommendation.primaryMinutes)}</strong>
-                  <span className="recommend-time-note">
-                    {recommendation.primaryPartial
-                      ? `전체 ${formatMinutes(primary.estimatedMinutes)} 중 일부 · `
-                      : ''}
-                    가용 {formatMinutes(checkIn.availableMinutes)}
-                  </span>
-                </div>
-
-                <p className="recommend-reason-text">{reason}</p>
-
+                <p className="reco-reason">{reason}</p>
                 {recommendation.personalized && (
-                  <p className="text-sm-muted">내 실행 기록을 보조 정보로 반영했어요. 마감과 중요도가 우선이에요.</p>
+                  <p className="reco-note">내 실행 기록을 보조 정보로 반영했어요. 마감과 중요도가 우선이에요.</p>
                 )}
 
                 {primaryFirstStep && (
-                  <div className="tiny-preview-box">
-                    <div className="tiny-preview-header">
-                      <span className="tiny-preview-label">2분 이내 첫 행동</span>
-                      <span className="tiny-preview-count">
-                        {primaryDoneSteps}/{primary.steps.length} 완료
-                      </span>
-                    </div>
-                    <p className="tiny-preview-step">{primaryFirstStep.text}</p>
+                  <div className="reco-first-action">
+                    <span className="reco-first-label">
+                      2분 이내 첫 행동 · {primaryDoneSteps}/{primary.steps.length} 완료
+                    </span>
+                    <p>{primaryFirstStep.text}</p>
                   </div>
                 )}
 
@@ -1012,13 +1025,13 @@ export function NowView({
                     onClick={() => setShowBarriers((prev) => !prev)}
                     aria-expanded={showBarriers}
                   >
-                    조정
+                    계획 조정
                     {showBarriers ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </button>
                 </div>
 
                 {recommendation.alternativeNote && (
-                  <p className="text-sm-muted">{recommendation.alternativeNote}</p>
+                  <p className="reco-note">{recommendation.alternativeNote}</p>
                 )}
 
                 {showBarriers && (
@@ -1079,7 +1092,7 @@ export function NowView({
                 )}
 
                 {urgentMismatch && (
-                  <div className="alert-box warn row-between">
+                  <div className="alert-box warn row-between reco-alert">
                     <div className="urgent-text-col">
                       <strong className="urgent-title">마감 임박: {urgentMismatch.title}</strong>
                       <span>{urgentMismatchReason}</span>
@@ -1095,17 +1108,15 @@ export function NowView({
                 )}
 
                 {alternatives.length > 0 && (
-                  <div className="alt-compact-section">
-                    <span className="selector-label">함께 고려할 과제</span>
+                  <details className="reco-more">
+                    <summary>함께 고려할 과제 {alternatives.length}개</summary>
                     <div className="alt-list">
                       {alternatives.map((alt) => (
                         <div key={alt.id} className="alt-row">
                           <div className="min-w-0">
                             <div className="text-strong-14 alt-title-truncate">{alt.title}</div>
-                            <div className="meta-row mt-4">
-                              <span className="tag">{alt.category}</span>
-                              <span className="tag">{formatMinutes(alt.estimatedMinutes)}</span>
-                              <span className="tag">{formatDueBadge(alt.dueDate).label}</span>
+                            <div className="reco-sub">
+                              {alt.category} · {formatMinutes(alt.estimatedMinutes)} · {formatDueBadge(alt.dueDate).label}
                             </div>
                           </div>
                           <button
@@ -1118,10 +1129,11 @@ export function NowView({
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </details>
                 )}
               </div>
-            )}
+              );
+            })()}
 
             {mode === 'top3' && topPicks.length > 0 && (
               <ol className="priority-list">
@@ -1134,24 +1146,13 @@ export function NowView({
                       </span>
                       <div className="priority-main">
                         <div className="text-strong-14">{entry.task.title}</div>
-                        <div className="meta-row mt-4">
-                          <span className="tag">{entry.task.category}</span>
-                          <span
-                            className={`tag ${
-                              due.urgency === 'overdue'
-                                ? 'tag-overdue'
-                                : due.urgency === 'soon'
-                                  ? 'tag-soon'
-                                  : ''
-                            }`}
-                          >
-                            {due.label}
+                        <div className="reco-sub">
+                          {entry.task.category}
+                          <span className={due.urgency === 'overdue' ? 'due-overdue' : due.urgency === 'soon' ? 'due-soon' : ''}>
+                            {' · '}{due.label}
                           </span>
-                          <span className="tag">
-                            권장 {formatMinutes(entry.minutes)}
-                            {entry.partial && ' (일부)'}
-                          </span>
-                          {entry.unconfirmed && <span className="tag">예상시간 추정</span>}
+                          {` · 권장 ${formatMinutes(entry.minutes)}${entry.partial ? ' (일부)' : ''}`}
+                          {entry.unconfirmed && ' · 예상시간 추정'}
                         </div>
                         <p className="priority-reason">{entry.reason}</p>
                       </div>
@@ -1160,7 +1161,6 @@ export function NowView({
                         className="btn btn-secondary btn-sm"
                         onClick={() => onStartTiny(entry.task.id, 'recommended')}
                       >
-                        <Play size={12} />
                         집중 시작
                       </button>
                     </li>
@@ -1179,19 +1179,18 @@ export function NowView({
                     </span>
                   </div>
                   <div
-                    className="plan-meter"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={dayPlan.availableMinutes}
-                    aria-valuenow={dayPlan.totalMinutes}
-                    aria-label="가용 시간 대비 계획 시간"
+                    className="plan-meter plan-meter-seg"
+                    role="img"
+                    aria-label="가용 시간 대비 과제별 배정 시간"
                   >
-                    <div
-                      className="plan-meter-fill"
-                      style={{
-                        width: `${Math.min(100, (dayPlan.totalMinutes / dayPlan.availableMinutes) * 100)}%`,
-                      }}
-                    />
+                    {dayPlan.items.map((item, idx) => (
+                      <div
+                        key={item.task.id}
+                        className={`plan-seg plan-seg-${idx % 3}`}
+                        style={{ width: `${(item.minutes / Math.max(dayPlan.availableMinutes, 1)) * 100}%` }}
+                        title={`${item.task.title} ${formatMinutes(item.minutes)}`}
+                      />
+                    ))}
                   </div>
                 </div>
 
@@ -1204,11 +1203,11 @@ export function NowView({
                         </span>
                         <div className="priority-main">
                           <div className="text-strong-14">{item.task.title}</div>
-                          <div className="meta-row mt-4">
-                            <span className="tag tag-accent">{formatMinutes(item.minutes)}</span>
-                            {item.partial && <span className="tag">일부만 진행</span>}
-                            {item.unconfirmed && <span className="tag">예상시간 추정 · 확인 필요</span>}
-                            <span className="tag">{formatDueBadge(item.task.dueDate).label}</span>
+                          <div className="reco-sub">
+                            <strong className="plan-min">{formatMinutes(item.minutes)}</strong>
+                            {item.partial && ' · 일부만 진행'}
+                            {item.unconfirmed && ' · 예상시간 추정, 확인 필요'}
+                            {` · ${formatDueBadge(item.task.dueDate).label}`}
                           </div>
                         </div>
                         <button
@@ -1216,7 +1215,6 @@ export function NowView({
                           className="btn btn-secondary btn-sm"
                           onClick={() => onStartTiny(item.task.id, 'recommended')}
                         >
-                          <Play size={12} />
                           집중 시작
                         </button>
                       </li>
@@ -1229,8 +1227,8 @@ export function NowView({
                 )}
 
                 {dayPlan.overflow.length > 0 && (
-                  <div className="alt-compact-section">
-                    <span className="selector-label">지금 가용 시간으로는 어려운 과제</span>
+                  <details className="reco-more">
+                    <summary>지금 가용 시간으로는 어려운 과제 {dayPlan.overflow.length}개</summary>
                     <div className="alt-list">
                       {dayPlan.overflow.map((o) => (
                         <div key={o.task.id} className="alt-row">
@@ -1244,12 +1242,15 @@ export function NowView({
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </details>
                 )}
               </div>
             )}
 
-            {ranked.length > 0 && (
+          </div>
+
+          {ranked.length > 0 && (
+            <div className="dashboard-card ai-coach-card">
               <AiCoachSection
                 key={`${checkIn.energy}:${checkIn.availableMinutes}:${checkIn.scope}:${ranked
                   .slice(0, 5)
@@ -1265,8 +1266,8 @@ export function NowView({
                 onStartTiny={onStartTiny}
                 onOpenSettings={onOpenSettings}
               />
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </section>
