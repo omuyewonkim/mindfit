@@ -72,6 +72,7 @@ interface NowViewProps {
   onLoadSamples: () => void;
   onOpenBrainDump: () => void;
   onOpenLibrary: () => void;
+  focusingTaskId?: string | null;
 }
 
 type HomeTaskFilter = 'all' | 'active' | 'done';
@@ -108,6 +109,7 @@ export function NowView({
   onLoadSamples,
   onOpenBrainDump,
   onOpenLibrary,
+  focusingTaskId = null,
 }: NowViewProps) {
   // Quick add state
   const [quickTitle, setQuickTitle] = useState('');
@@ -264,30 +266,35 @@ export function NowView({
               <span>남은 할 일 <strong>{incompleteCount}</strong></span>
               <span>진행 중 <strong>{inProgressCount}</strong></span>
               <span>완료 <strong>{doneCount}</strong></span>
+              {focusingTaskId && (
+                <span className="home-summary-focus">지금 집중 중 <strong>1</strong></span>
+              )}
             </div>
             {totalCount > 0 && (
-              <div
-                className="home-progress"
-                role="progressbar"
-                aria-label="전체 할 일 중 완료 비율"
-                aria-valuemin={0}
-                aria-valuemax={totalCount}
-                aria-valuenow={doneCount}
-              >
-                <div className="home-progress-fill" style={{ width: `${(doneCount / totalCount) * 100}%` }} />
+              <div className="home-progress-row">
+                <div
+                  className="home-progress"
+                  role="progressbar"
+                  aria-label="전체 할 일 중 완료 비율"
+                  aria-valuemin={0}
+                  aria-valuemax={totalCount}
+                  aria-valuenow={doneCount}
+                >
+                  <div className="home-progress-fill" style={{ width: `${(doneCount / totalCount) * 100}%` }} />
+                </div>
+                <span className="home-progress-text">
+                  {doneCount}/{totalCount} 완료
+                </span>
               </div>
             )}
           </div>
         </div>
-        <div className="meta-row">
+        <div className="home-header-actions">
           <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenBrainDump}>
             여러 줄 추가
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenAiOrganize}>
             AI 정리
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenLibrary}>
-            전체 관리
           </button>
         </div>
       </header>
@@ -301,6 +308,9 @@ export function NowView({
                 <h2 className="card-title">할 일</h2>
                 <span className="count-text">{visibleTasks.length}</span>
               </div>
+              <button type="button" className="link-quiet" onClick={onOpenLibrary}>
+                전체 관리
+              </button>
 
             </div>
 
@@ -518,20 +528,10 @@ export function NowView({
                           </div>
 
                           <div className="home-task-meta">
-                            <span>{task.category}</span>
-                            {task.dueDate && (
-                              <span
-                                className={
-                                  dueBadge.urgency === 'overdue'
-                                    ? 'due-overdue'
-                                    : dueBadge.urgency === 'soon'
-                                      ? 'due-soon'
-                                      : ''
-                                }
-                              >
-                                {dueBadge.label}
-                              </span>
-                            )}
+                            <span className="cat-label">
+                              <i className="cat-dot" data-cat={task.category} aria-hidden="true" />
+                              {task.category}
+                            </span>
                             <span>
                               {formatMinutes(task.estimatedMinutes)}
                               {isEstimateUnconfirmed(task) && ' (추정)'}
@@ -544,15 +544,30 @@ export function NowView({
                           </div>
                         </button>
 
+                        {task.dueDate && (
+                          <span
+                            className={`home-task-due ${
+                              dueBadge.urgency === 'overdue'
+                                ? 'due-overdue'
+                                : dueBadge.urgency === 'soon'
+                                  ? 'due-soon'
+                                  : ''
+                            }`}
+                          >
+                            {dueBadge.label}
+                          </span>
+                        )}
+
                         <div className="home-task-actions">
                           {task.status !== 'done' && (
                             <button
                               type="button"
-                              className="btn btn-secondary btn-sm"
+                              className="play-btn"
                               onClick={() => onStartTiny(task.id)}
                               title="작게 시작하기"
+                              aria-label={`${task.title} 작게 시작하기`}
                             >
-                              시작
+                              <Play size={13} fill="currentColor" />
                             </button>
                           )}
                         </div>
@@ -792,33 +807,38 @@ export function NowView({
                     );
                   })}
                 </div>
+                <p className="energy-desc">
+                  {ENERGY_OPTIONS.find((o) => o.value === checkIn.energy)?.userLabel}
+                </p>
               </div>
 
               <div className="checkin-row" role="group" aria-label="가용 시간">
                 <span className="selector-label">가용 시간</span>
-                <div className="pill-row">
-                  {TIME_PRESETS.map((preset) => {
-                    const selected = !customMode && checkIn.availableMinutes === preset.minutes;
-                    return (
-                      <button
-                        key={preset.minutes}
-                        type="button"
-                        aria-pressed={selected}
-                        className={`choice-pill choice-pill-sm ${selected ? 'selected' : ''}`}
-                        onClick={() => handleSelectPreset(preset.minutes)}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    aria-pressed={customMode}
-                    className={`choice-pill choice-pill-sm ${customMode ? 'selected' : ''}`}
-                    onClick={handleEnableCustom}
-                  >
-                    직접 입력
-                  </button>
+                <div className="time-control">
+                  <div className="segmented-control segmented-control-full">
+                    {TIME_PRESETS.map((preset) => {
+                      const selected = !customMode && checkIn.availableMinutes === preset.minutes;
+                      return (
+                        <button
+                          key={preset.minutes}
+                          type="button"
+                          aria-pressed={selected}
+                          className={`segment-btn ${selected ? 'active' : ''}`}
+                          onClick={() => handleSelectPreset(preset.minutes)}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      aria-pressed={customMode}
+                      className={`segment-btn ${customMode ? 'active' : ''}`}
+                      onClick={handleEnableCustom}
+                    >
+                      직접
+                    </button>
+                  </div>
                   {customMode && (
                     <label className="custom-time-inline">
                       <input
@@ -838,19 +858,18 @@ export function NowView({
 
               <div className="checkin-row" role="group" aria-label="추천 범위">
                 <span className="selector-label">범위</span>
-                <div className="pill-row">
+                <select
+                  className="select select-compact"
+                  value={checkIn.scope}
+                  onChange={(e) => onUpdateCheckIn({ scope: e.target.value as typeof checkIn.scope })}
+                  aria-label="추천 범위"
+                >
                   {NOW_SCOPES.map((scope) => (
-                    <button
-                      key={scope}
-                      type="button"
-                      aria-pressed={checkIn.scope === scope}
-                      className={`choice-pill choice-pill-sm ${checkIn.scope === scope ? 'selected' : ''}`}
-                      onClick={() => onUpdateCheckIn({ scope })}
-                    >
+                    <option key={scope} value={scope}>
                       {scope}
-                    </button>
+                    </option>
                   ))}
-                </div>
+                </select>
               </div>
             </div>
           </div>
