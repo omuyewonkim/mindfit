@@ -1,5 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
+import { Download, RotateCcw, Sparkles, Upload } from 'lucide-react';
+import { AI_LOCAL_DAILY_LIMIT, AI_USAGE_KEY } from '../ai/client';
+import { clearAiSettings, type AiSettings } from '../ai/settings';
 import type { MindFitData } from '../types/mindfit';
 import { getKstToday } from '../utils/date';
 
@@ -7,12 +9,15 @@ interface SettingsViewProps {
   data: MindFitData;
   onImportJson: (jsonText: string) => { ok: boolean; message: string };
   onResetAll: () => void;
+  aiSettings: AiSettings;
+  onChangeAiSettings: (next: AiSettings) => void;
 }
 
-export function SettingsView({ data, onImportJson, onResetAll }: SettingsViewProps) {
+export function SettingsView({ data, onImportJson, onResetAll, aiSettings, onChangeAiSettings }: SettingsViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [showCode, setShowCode] = useState(false);
 
   const handleExport = () => {
     const json = JSON.stringify(data, null, 2);
@@ -111,6 +116,71 @@ export function SettingsView({ data, onImportJson, onResetAll }: SettingsViewPro
             aria-label="JSON 백업 파일 선택"
             onChange={handleFileChange}
           />
+        </div>
+      </div>
+
+      <div className="card-box dump-section gap-12">
+        <h2 className="section-heading mb-0">
+          <Sparkles size={15} aria-hidden="true" /> AI 기능 (실습용·선택)
+        </h2>
+        <p className="text-sm-muted">
+          AI 할 일 정리, AI 실행 코치, AI 인사이트 해석을 사용할 수 있어요. 켜지 않으면 아무 데이터도 전송되지 않고,
+          기존 기능은 AI 없이 그대로 동작해요. API Key는 서버에만 있고 이 브라우저에는 저장되지 않아요.
+        </p>
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={aiSettings.enabled}
+            onChange={(e) => onChangeAiSettings({ ...aiSettings, enabled: e.target.checked })}
+          />
+          AI 기능 사용
+        </label>
+        <div className="field-block">
+          <label className="field-label" htmlFor="ai-access-code">
+            접근 코드 (서버에 설정된 코드와 일치해야 해요)
+          </label>
+          <div className="dump-quick-form">
+            <input
+              id="ai-access-code"
+              type={showCode ? 'text' : 'password'}
+              className="input"
+              autoComplete="off"
+              value={aiSettings.accessCode}
+              onChange={(e) => onChangeAiSettings({ ...aiSettings, accessCode: e.target.value })}
+            />
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowCode((v) => !v)}>
+              {showCode ? '숨기기' : '보기'}
+            </button>
+          </div>
+        </div>
+        <ul className="info-list">
+          <li>AI 버튼을 직접 눌렀을 때만 호출하며, 자동 반복 호출이나 재시도는 하지 않아요.</li>
+          <li>
+            전송 내용: 정리 기능은 입력한 글, 코치는 상위 과제 최대 5개의 제목·속성·현재 상태·패턴 요약, 해석은 계산된
+            통계 요약이에요. 메모, 링크, 원본 실행 기록은 보내지 않아요.
+          </li>
+          <li>
+            이 브라우저에서 하루 최대 {AI_LOCAL_DAILY_LIMIT}회, 같은 기능은 5초 간격으로 호출할 수 있어요. 서버에서도 호출을 제한해요.
+          </li>
+          <li>접근 코드는 JSON 백업에 포함되지 않아요.</li>
+        </ul>
+        <div>
+          <button
+            type="button"
+            className="btn btn-danger-ghost btn-sm"
+            onClick={() => {
+              clearAiSettings();
+              try {
+                window.localStorage.removeItem(AI_USAGE_KEY);
+              } catch {
+                // 무시
+              }
+              onChangeAiSettings({ enabled: false, accessCode: '' });
+              setStatusMessage({ ok: true, text: 'AI 설정과 접근 코드를 이 브라우저에서 지웠어요.' });
+            }}
+          >
+            AI 설정 지우기
+          </button>
         </div>
       </div>
 

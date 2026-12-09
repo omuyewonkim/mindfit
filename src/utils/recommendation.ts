@@ -1,15 +1,10 @@
 import type { EnergyLevel, Task, UserCheckIn } from '../types/mindfit';
 import { getDueDaysDiff, formatDueBadge } from './date';
 import { energyRank, importanceRank, formatMinutes } from './labels';
+import { effectiveEstimate, personalAdjustment, type PersonalPattern } from './personalPattern';
 
-/**
- * 예상시간을 사용자가 직접 정했는지 여부.
- * 기존 데이터(필드 없음)는 기본값 30분이면 '추정'으로 간주한다.
- */
-export function isEstimateUnconfirmed(task: Task): boolean {
-  if (task.estimateConfirmed !== undefined) return !task.estimateConfirmed;
-  return task.estimatedMinutes === 30;
-}
+export { isEstimateUnconfirmed } from './estimate';
+import { isEstimateUnconfirmed } from './estimate';
 
 export interface RankedTask {
   task: Task;
@@ -17,6 +12,10 @@ export interface RankedTask {
   dueDiff: number | null;
   exactTime: boolean;
   exactEnergy: boolean;
+  /** 개인 패턴으로 보정한 예상시간(분). 패턴이 없으면 과제의 예상시간 그대로. */
+  estimate: number;
+  /** 개인 실행 패턴이 시간 또는 순서에 반영됐는지. */
+  personalized: boolean;
   /** 이번 실행에서 권장하는 시간(분). 전체 과제가 어려우면 일부만 배정한다. */
   minutes: number;
   /** true이면 전체가 아니라 일부(첫 구간)만 하는 추천이다. */
@@ -37,6 +36,8 @@ export interface RecommendationOutput {
   primaryPartial: boolean;
   /** 다른 추천이 불가능하거나 제한될 때의 안내. */
   alternativeNote: string;
+  /** 개인 실행 패턴이 지금 추천에 반영됐는지. */
+  personalized: boolean;
 }
 
 export interface DayPlanItem {
@@ -80,17 +81,16 @@ function energyChunkCap(userEnergy: EnergyLevel, taskEnergy: EnergyLevel): numbe
   return gap >= 2 ? 15 : 25;
 }
 
-function chunkMinutes(task: Task, availableMinutes: number, userEnergy: EnergyLevel) {
+function chunkMinutes(task: Task, estimate: number, availableMinutes: number, userEnergy: EnergyLevel) {
   const cap = energyChunkCap(userEnergy, task.requiredFocus);
-  const minutes = Math.max(
-    1,
-    Math.min(task.estimatedMinutes, Math.max(availableMinutes, 1), cap)
-  );
-  return { minutes, partial: minutes < task.estimatedMinutes };
+  const minutes = Math.max(1, Math.min(estimate, Math.max(availableMinutes, 1), cap));
+  return { minutes, partial: minutes < estimate };
 }
 
 function buildReason(
   task: Task,
+  estimate: number,
+  adjusted: boolean,
   dueDiff: number | null,
   exactTime: boolean,
   exactEnergy: boolean,
@@ -119,24 +119,30 @@ function buildReason(
 
   if (partial) {
     parts.push(
-      `전체 예상 ${formatMinutes(task.estimatedMinutes)} 중 지금은 첫 ${formatMinutes(minutes)}만 진행해요.`
+      `전체 예상 ${formatMinutes(estimate)} 중 지금은 첫 ${formatMinutes(minutes)}만 진행해요.`
     );
   } else if (exactTime && exactEnergy) {
-    parts.push(`예상 ${formatMinutes(task.estimatedMinutes)}로 지금 상태에 맞아요.`);
+    parts.push(`예상 ${formatMinutes(estimate)}로 지금 상태에 맞아요.`);
   }
 
   if (parts.length === 0) parts.push('지금 상태에서 시작하기 무난한 과제예요.');
-  return parts.slice(0, 2).join(' ');
+  const text = parts.slice(0, 2).join(' ');
+  return adjusted ? `${text} 내 실행 기록으로 시간을 보정했어요.` : text;
 }
 
-function scoreTask(task: Task, checkIn: UserCheckIn): RankedTask {
-  const exactTime = task.estimatedMinutes <= checkIn.availableMinutes;
+function scoreTask(
+  task: Task,
+  checkIn: UserCheckIn,
+  pattern: PersonalPattern | null,
+  now: Date
+): RankedTask {
+  const estimate = effectiveEstimate(task.estimatedMinutes, pattern);
+  const exactTime = estimate <= checkIn.availableMinutes;
   const exactEnergy = energyRank(task.requiredFocus) <= energyRank(checkIn.energy);
   const dueDiff = getDueDaysDiff(task.dueDate);
 
   // 우선순위: 마감 + 중요도가 주된 요소. 마감이 가까울수록 오래 걸리는 일을 먼저 시작해야 하므로 가산한다.
-  const workloadPressure =
-    dueDiff !== null && dueDiff <= 3 ? Math.min(15, Math.round(task.estimatedMinutes / 10)) : 0;
+  const workloadPressure = dueDiff !== null && dueDiff <= 3 ? Math.min(15, Math.round(estimate / 10)) : 0;
   const priority =
     getUrgencyScore(dueDiff) +
     importanceRank(task.importance) * 20 +
@@ -148,21 +154,27 @@ function scoreTask(task: Task, checkIn: UserCheckIn): RankedTask {
   const energyFit = energyGap <= 0 ? 10 : -energyGap * 8;
   const timeFit = exactTime
     ? 10
-    : -Math.min(12, Math.round(((task.estimatedMinutes - checkIn.availableMinutes) / task.estimatedMinutes) * 12));
+    : -Math.min(12, Math.round(((estimate - checkIn.availableMinutes) / estimate) * 12));
   const fit = Math.max(-20, Math.min(20, energyFit + timeFit));
 
-  const { minutes, partial } = chunkMinutes(task, checkIn.availableMinutes, checkIn.energy);
+  // 개인 실행 패턴: 순서에는 소폭(±8점 이내)만 반영한다. 마감·중요도가 항상 우선.
+  const personal = personalAdjustment(task, checkIn, pattern, now);
+
+  const { minutes, partial } = chunkMinutes(task, estimate, checkIn.availableMinutes, checkIn.energy);
+  const adjustedEstimate = estimate !== task.estimatedMinutes;
 
   return {
     task,
-    score: priority + fit,
+    score: priority + fit + personal,
     dueDiff,
     exactTime,
     exactEnergy,
+    estimate,
+    personalized: adjustedEstimate || personal !== 0,
     minutes,
     partial,
     unconfirmed: isEstimateUnconfirmed(task),
-    reason: buildReason(task, dueDiff, exactTime, exactEnergy, minutes, partial),
+    reason: buildReason(task, estimate, adjustedEstimate, dueDiff, exactTime, exactEnergy, minutes, partial),
   };
 }
 
@@ -172,14 +184,16 @@ function scoreTask(task: Task, checkIn: UserCheckIn): RankedTask {
 export function rankTasks(
   tasks: Task[],
   checkIn: UserCheckIn,
-  excludedIds: string[] = []
+  excludedIds: string[] = [],
+  pattern: PersonalPattern | null = null,
+  now: Date = new Date()
 ): RankedTask[] {
   const excluded = new Set(excludedIds);
   return tasks
     .filter((t) => t.status !== 'done')
     .filter((t) => checkIn.scope === '전체' || t.category === checkIn.scope)
     .filter((t) => !excluded.has(t.id))
-    .map((t) => scoreTask(t, checkIn))
+    .map((t) => scoreTask(t, checkIn, pattern, now))
     .sort((a, b) => b.score - a.score || a.task.createdAt.localeCompare(b.task.createdAt));
 }
 
@@ -200,7 +214,7 @@ export function buildDayPlan(ranked: RankedTask[], checkIn: UserCheckIn): DayPla
   for (const entry of ranked) {
     const { task } = entry;
     const energyCap = energyChunkCap(checkIn.energy, task.requiredFocus);
-    const full = task.estimatedMinutes;
+    const full = entry.estimate;
 
     if (remaining >= full && full <= energyCap) {
       items.push({ task, minutes: full, partial: false, unconfirmed: entry.unconfirmed, reason: entry.reason });
@@ -254,6 +268,7 @@ function emptyOutput(status: RecommendationOutput['status']): RecommendationOutp
     primaryMinutes: 0,
     primaryPartial: false,
     alternativeNote: '',
+    personalized: false,
   };
 }
 
@@ -265,13 +280,14 @@ export function recommendTasks(
   tasks: Task[],
   checkIn: UserCheckIn,
   excludedIds: string[] = [],
-  recentShownIds: string[] = []
+  recentShownIds: string[] = [],
+  pattern: PersonalPattern | null = null
 ): RecommendationOutput {
   const scoped = tasks.filter((t) => checkIn.scope === '전체' || t.category === checkIn.scope);
   if (scoped.length === 0) return emptyOutput('no_tasks');
   if (scoped.every((t) => t.status === 'done')) return emptyOutput('all_done');
 
-  const ranked = rankTasks(tasks, checkIn, excludedIds);
+  const ranked = rankTasks(tasks, checkIn, excludedIds, pattern);
   if (ranked.length === 0) return emptyOutput('all_excluded');
 
   const shown = new Set(recentShownIds);
@@ -312,5 +328,6 @@ export function recommendTasks(
     primaryMinutes: primary.minutes,
     primaryPartial: primary.partial,
     alternativeNote,
+    personalized: primary.personalized,
   };
 }

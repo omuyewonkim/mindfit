@@ -6,7 +6,7 @@ import type {
   Task,
 } from '../types/mindfit';
 import { getKstToday } from './date';
-import { isEstimateUnconfirmed } from './recommendation';
+import { isEstimateUnconfirmed } from './estimate';
 
 /** 비교 대상(시간대, 에너지, 집중 단위 등)별로 잠정 패턴을 제시하기 위한 최소 기록 수. */
 export const INSIGHT_MIN_RECORDS = 5;

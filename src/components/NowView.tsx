@@ -26,6 +26,8 @@ import type {
   UserCheckIn,
 } from '../types/mindfit';
 import { formatDueBadge, getDueDaysDiff } from '../utils/date';
+import type { PersonalPattern } from '../utils/personalPattern';
+import { AiCoachSection } from './AiCoachSection';
 import { TaskLinks } from './TaskLinks';
 import { StepAddForm } from './StepAddForm';
 import {
@@ -52,6 +54,10 @@ interface NowViewProps {
   checkIn: UserCheckIn;
   recommendation: RecommendationOutput;
   excludedIds: string[];
+  personalPattern: PersonalPattern | null;
+  aiAvailable: boolean;
+  onOpenSettings: () => void;
+  onOpenAiOrganize: () => void;
   resumeCandidate: Task | null;
   onUpdateCheckIn: (patch: Partial<UserCheckIn>) => void;
   onAddTasks: (drafts: NewTaskDraft[]) => Task[];
@@ -87,6 +93,10 @@ export function NowView({
   checkIn,
   recommendation,
   excludedIds,
+  personalPattern,
+  aiAvailable,
+  onOpenSettings,
+  onOpenAiOrganize,
   resumeCandidate,
   onUpdateCheckIn,
   onAddTasks,
@@ -214,8 +224,8 @@ export function NowView({
   const primaryDoneSteps = primary ? primary.steps.filter((s) => s.completed).length : 0;
 
   const ranked = useMemo(
-    () => rankTasks(tasks, checkIn, excludedIds),
-    [tasks, checkIn, excludedIds]
+    () => rankTasks(tasks, checkIn, excludedIds, personalPattern),
+    [tasks, checkIn, excludedIds, personalPattern]
   );
   const topPicks = useMemo(() => pickTopPriorities(ranked), [ranked]);
   const dayPlan = useMemo(() => buildDayPlan(ranked, checkIn), [ranked, checkIn]);
@@ -257,6 +267,10 @@ export function NowView({
           <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenBrainDump}>
             <Plus size={14} />
             여러 줄 추가
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenAiOrganize}>
+            <Sparkles size={14} />
+            AI 정리
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenLibrary}>
             전체 관리
@@ -965,6 +979,10 @@ export function NowView({
                   </span>
                 </div>
 
+                {recommendation.personalized && (
+                  <p className="text-sm-muted">내 실행 기록을 보조 정보로 반영했어요. 마감과 중요도가 우선이에요.</p>
+                )}
+
                 {primaryFirstStep && (
                   <div className="tiny-preview-box">
                     <div className="tiny-preview-header">
@@ -1227,6 +1245,24 @@ export function NowView({
                   </div>
                 )}
               </div>
+            )}
+
+            {ranked.length > 0 && (
+              <AiCoachSection
+                key={`${checkIn.energy}:${checkIn.availableMinutes}:${checkIn.scope}:${ranked
+                  .slice(0, 5)
+                  .map((r) => r.task.id)
+                  .join(',')}`}
+                ranked={ranked}
+                checkIn={checkIn}
+                recommendation={recommendation}
+                pattern={personalPattern}
+                aiAvailable={aiAvailable}
+                tasks={tasks}
+                onAddStep={onAddStep}
+                onStartTiny={onStartTiny}
+                onOpenSettings={onOpenSettings}
+              />
             )}
           </div>
         </div>

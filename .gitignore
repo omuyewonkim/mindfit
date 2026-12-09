@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment / secrets (실제 API Key는 .env.local 및 Vercel 환경변수에만 둔다)
+.env
+.env.*
+!.env.example
+.vercel

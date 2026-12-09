@@ -10,8 +10,10 @@ import { SettingsView } from './components/SettingsView';
 import { Sidebar } from './components/Sidebar';
 import { SessionMiniBar } from './components/SessionMiniBar';
 import { TinyStartView } from './components/TinyStartView';
+import { isAiAvailable, loadAiSettings, saveAiSettings, type AiSettings } from './ai/settings';
 import { useMindFitStore } from './hooks/useMindFitStore';
 import type { AppView, BarrierReason, SessionStartMethod } from './types/mindfit';
+import { buildPersonalPattern } from './utils/personalPattern';
 import { recommendTasks } from './utils/recommendation';
 
 export function App() {
@@ -53,6 +55,13 @@ export function App() {
   const [tinyTaskId, setTinyTaskId] = useState<string | null>(
     data.activeSession?.taskId ?? data.activeTaskId
   );
+  const [aiSettings, setAiSettings] = useState<AiSettings>(() => loadAiSettings());
+  const [brainDumpMode, setBrainDumpMode] = useState<'quick' | 'ai'>('quick');
+  const aiAvailable = isAiAvailable(aiSettings);
+  const handleChangeAiSettings = (next: AiSettings) => {
+    setAiSettings(next);
+    saveAiSettings(next);
+  };
   const [startMethod, setStartMethod] = useState<SessionStartMethod>('manual');
   const [autoShrinkFeedback, setAutoShrinkFeedback] = useState<string | null>(null);
   const [excludedIds, setExcludedIds] = useState<string[]>([]);
@@ -85,9 +94,21 @@ export function App() {
     )[0];
   }, [data.activeTaskId, inProgressTasks]);
 
+  // 실제 저장된 실행 기록으로만 만든 개인 패턴(예시 데이터는 이 경로에 들어오지 않는다).
+  // 기록이 부족하면 null이 되어 기존 규칙 기반 추천 그대로 동작한다.
+  const personalPattern = useMemo(
+    () =>
+      buildPersonalPattern({
+        sessions: data.sessions,
+        tasks: data.tasks,
+        recommendationEvents: data.recommendationEvents,
+      }),
+    [data.sessions, data.tasks, data.recommendationEvents]
+  );
+
   const recommendation = useMemo(
-    () => recommendTasks(data.tasks, data.checkIn, excludedIds, recentShownIds),
-    [data.tasks, data.checkIn, excludedIds, recentShownIds]
+    () => recommendTasks(data.tasks, data.checkIn, excludedIds, recentShownIds, personalPattern),
+    [data.tasks, data.checkIn, excludedIds, recentShownIds, personalPattern]
   );
 
   const tinyTask = useMemo(
@@ -108,6 +129,7 @@ export function App() {
 
   const handleNavigate = (view: AppView) => {
     setAutoShrinkFeedback(null);
+    if (view === 'brain-dump') setBrainDumpMode('quick');
     setCurrentView(view);
   };
 
@@ -245,6 +267,13 @@ export function App() {
               checkIn={data.checkIn}
               recommendation={recommendation}
               excludedIds={excludedIds}
+              personalPattern={personalPattern}
+              aiAvailable={aiAvailable}
+              onOpenSettings={() => handleNavigate('settings')}
+              onOpenAiOrganize={() => {
+                handleNavigate('brain-dump');
+                setBrainDumpMode('ai');
+              }}
               resumeCandidate={resumeCandidate}
               onUpdateCheckIn={updateCheckIn}
               onAddTasks={addTasks}
@@ -266,6 +295,11 @@ export function App() {
 
           {currentView === 'brain-dump' && (
             <BrainDumpView
+              key={brainDumpMode}
+              initialMode={brainDumpMode}
+              aiAvailable={aiAvailable}
+              onApplyCheckIn={updateCheckIn}
+              onOpenSettings={() => handleNavigate('settings')}
               existingTasks={data.tasks}
               onAddTasks={addTasks}
               onLoadSamples={loadSampleTasks}
@@ -315,6 +349,7 @@ export function App() {
               }
               onCompleteWholeTask={handleCompleteTask}
               activeSession={activeSession}
+              defaultTargetMinutes={personalPattern?.bestFocusUnit ?? null}
               onStartSession={(targetMinutes) => {
                 if (tinyTask) {
                   startSession({ taskId: tinyTask.id, targetMinutes, startMethod });
@@ -346,6 +381,8 @@ export function App() {
               logs={data.logs}
               sessions={data.sessions}
               recommendationEvents={data.recommendationEvents}
+              aiAvailable={aiAvailable}
+              onOpenSettings={() => handleNavigate('settings')}
               onResumeTask={(taskId) => handleOpenTinyStart(taskId)}
               onGoToNow={() => handleNavigate('now')}
             />
@@ -356,6 +393,8 @@ export function App() {
               data={data}
               onImportJson={importDataJson}
               onResetAll={resetAllData}
+              aiSettings={aiSettings}
+              onChangeAiSettings={handleChangeAiSettings}
             />
           )}
         </div>

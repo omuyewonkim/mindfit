@@ -27,6 +27,7 @@ interface TinyStartViewProps {
   onPickAnother: () => void;
   onBackToMatch: () => void;
   activeSession: ActiveFocusSession | null;
+  defaultTargetMinutes: number | null;
   onStartSession: (targetMinutes: number | null) => void;
   onPauseSession: () => void;
   onResumeSession: () => void;
@@ -48,6 +49,7 @@ export function TinyStartView({
   onPickAnother,
   onBackToMatch,
   activeSession,
+  defaultTargetMinutes,
   onStartSession,
   onPauseSession,
   onResumeSession,
@@ -78,6 +80,7 @@ export function TinyStartView({
         taskId={activeSession.taskId}
         taskTitle={activeSession.taskTitle}
         activeSession={activeSession}
+        defaultTargetMinutes={defaultTargetMinutes}
         onStart={onStartSession}
         onPause={onPauseSession}
         onResume={onResumeSession}
@@ -191,6 +194,7 @@ export function TinyStartView({
         taskId={task.id}
         taskTitle={task.title}
         activeSession={activeSession}
+        defaultTargetMinutes={defaultTargetMinutes}
         onStart={onStartSession}
         onPause={onPauseSession}
         onResume={onResumeSession}

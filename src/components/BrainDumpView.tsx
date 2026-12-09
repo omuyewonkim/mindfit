@@ -14,6 +14,9 @@ import {
   TIME_PRESETS,
 } from '../utils/labels';
 import { normalizeTitle, parseBrainDumpText } from '../utils/scaffolding';
+import { callAi } from '../ai/client';
+import { AI_PARSE_TEXT_MAX, buildParseRequest } from '../ai/payloads';
+import type { ParseTasksResponse } from '../types/ai';
 
 interface BrainDumpViewProps {
   existingTasks: Task[];
@@ -21,6 +24,10 @@ interface BrainDumpViewProps {
   onLoadSamples: () => void;
   onGoToLibrary: () => void;
   onGoToNow: () => void;
+  aiAvailable: boolean;
+  initialMode?: 'quick' | 'bulk' | 'ai';
+  onApplyCheckIn: (patch: { energy?: EnergyLevel; availableMinutes?: number }) => void;
+  onOpenSettings: () => void;
 }
 
 interface PreviewDraftItem {
@@ -42,8 +49,17 @@ export function BrainDumpView({
   onLoadSamples,
   onGoToLibrary,
   onGoToNow,
+  aiAvailable,
+  initialMode = 'quick',
+  onApplyCheckIn,
+  onOpenSettings,
 }: BrainDumpViewProps) {
-  const [mode, setMode] = useState<'quick' | 'bulk'>('quick');
+  const [mode, setMode] = useState<'quick' | 'bulk' | 'ai'>(initialMode);
+  const [aiText, setAiText] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiState, setAiState] = useState<ParseTasksResponse['state'] | null>(null);
+  const [aiStateApplied, setAiStateApplied] = useState(false);
   const [quickTitle, setQuickTitle] = useState('');
   const [quickCategory, setQuickCategory] = useState<TaskCategory>('미분류');
   const [quickDueDate, setQuickDueDate] = useState('');
@@ -133,6 +149,42 @@ export function BrainDumpView({
     );
   };
 
+  const handleAiParse = async () => {
+    setSavedFeedback(null);
+    setAiError(null);
+    setAiLoading(true);
+    const res = await callAi<ParseTasksResponse>('parse-tasks', buildParseRequest(aiText));
+    setAiLoading(false);
+    if (!res.ok) {
+      setAiError(res.message);
+      return;
+    }
+    if (res.data.tasks.length === 0) {
+      setBulkWarnings(['AI가 글에서 할 일을 찾지 못했어요. 표현을 바꿔 다시 시도하거나 직접 입력해 주세요.']);
+      setPreviewItems([]);
+      return;
+    }
+    const dupSet = new Set(existingTitles.map((t) => normalizeTitle(t)));
+    setBulkWarnings([]);
+    setAiState(res.data.state);
+    setAiStateApplied(false);
+    setPreviewItems(
+      res.data.tasks.map((task, index) => ({
+        key: `ai_${Date.now()}_${index}`,
+        title: task.title,
+        category: task.category,
+        dueDate: task.dueDate ?? '',
+        estimatedMinutes: task.estimatedMinutes ?? 30,
+        // AI가 추정한 값은 사용자가 직접 확인(수정)하기 전까지 '추정'으로 취급한다.
+        estimateConfirmed: false,
+        requiredFocus: task.requiredFocus ?? 'medium',
+        importance: task.importance ?? 'medium',
+        memo: '',
+        isDuplicateInLibrary: dupSet.has(normalizeTitle(task.title)),
+      }))
+    );
+  };
+
   const updatePreviewItem = (key: string, patch: Partial<PreviewDraftItem>) => {
     setPreviewItems((prev) =>
       prev.map((item) => (item.key === key ? { ...item, ...patch } : item))
@@ -162,6 +214,8 @@ export function BrainDumpView({
 
     setPreviewItems([]);
     setBulkText('');
+    setAiText('');
+    setAiState(null);
     setBulkWarnings([]);
     setSavedFeedback(`${created.length}개의 할 일을 보관함에 저장했어요.`);
   };
@@ -207,6 +261,15 @@ export function BrainDumpView({
           onClick={() => setMode('bulk')}
         >
           여러 줄 한꺼번에 추가
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'ai'}
+          className={`dump-tab ${mode === 'ai' ? 'active' : ''}`}
+          onClick={() => setMode('ai')}
+        >
+          AI 정리
         </button>
       </div>
 
@@ -360,6 +423,70 @@ export function BrainDumpView({
         </form>
       ) : (
         <div className="card-box dump-section">
+          {mode === 'ai' ? (
+            <>
+              <div className="field-block">
+                <label className="field-label" htmlFor="ai-textarea">
+                  떠오르는 일과 지금 상태를 자유롭게 적어 보세요 (최대 {AI_PARSE_TEXT_MAX}자)
+                </label>
+                <textarea
+                  id="ai-textarea"
+                  className="textarea"
+                  rows={6}
+                  maxLength={AI_PARSE_TEXT_MAX}
+                  placeholder="예시: 내일까지 주간 보고서 초안 쓰고, 금요일 전에 지도교수님께 메일 보내야 해요. 오늘은 좀 피곤하고 1시간 정도 쓸 수 있어요."
+                  value={aiText}
+                  onChange={(e) => setAiText(e.target.value)}
+                />
+                <span className="text-xs-muted">
+                  {aiText.length}/{AI_PARSE_TEXT_MAX}자 · 입력한 글만 AI 서비스로 전송되고, 저장하기 전에 직접 확인·수정할 수 있어요.
+                </span>
+              </div>
+              <div className="meta-row">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleAiParse}
+                  disabled={!aiText.trim() || aiLoading || !aiAvailable}
+                >
+                  {aiLoading ? '정리하는 중…' : 'AI로 정리하기'}
+                </button>
+                {!aiAvailable && (
+                  <span className="text-sm-muted">
+                    설정에서 AI 기능을 켜고 접근 코드를 입력하면 사용할 수 있어요.{' '}
+                    <button type="button" className="link-btn" onClick={onOpenSettings}>
+                      설정 열기
+                    </button>
+                  </span>
+                )}
+              </div>
+              {aiError && <div className="alert-box warn">{aiError}</div>}
+              {aiState && (aiState.energy || aiState.availableMinutes) && (
+                <div className="alert-box accent row-between">
+                  <span>
+                    글에서 현재 상태를 찾았어요:
+                    {aiState.energy ? ` 에너지 ${aiState.energy === 'low' ? '낮음' : aiState.energy === 'medium' ? '보통' : '높음'}` : ''}
+                    {aiState.availableMinutes ? ` · 가용 시간 ${aiState.availableMinutes}분` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={aiStateApplied}
+                    onClick={() => {
+                      onApplyCheckIn({
+                        ...(aiState.energy ? { energy: aiState.energy } : {}),
+                        ...(aiState.availableMinutes ? { availableMinutes: aiState.availableMinutes } : {}),
+                      });
+                      setAiStateApplied(true);
+                    }}
+                  >
+                    {aiStateApplied ? '적용됨' : '현재 상태에 적용'}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
           <div className="field-block">
             <label className="field-label" htmlFor="bulk-textarea">
               줄바꿈이나 글머리 기호(-, *, •, 1.)로 구분해 자유롭게 적어보세요
@@ -385,6 +512,9 @@ export function BrainDumpView({
             </button>
           </div>
 
+            </>
+          )}
+
           {bulkWarnings.map((warn) => (
             <div key={warn} className="alert-box warn">
               {warn}
@@ -395,7 +525,7 @@ export function BrainDumpView({
             <div className="dump-section">
               <div className="row-between">
                 <span className="field-label">
-                  분리된 할 일 {previewItems.length}건 (저장 전에 바로 수정할 수 있어요)
+                  {mode === 'ai' ? 'AI가 정리한 할 일' : '분리된 할 일'} {previewItems.length}건 (저장 전에 바로 수정할 수 있어요{mode === 'ai' ? ' · 값은 AI의 추정이에요' : ''})
                 </span>
                 <button type="button" className="btn btn-accent" onClick={handleSavePreview}>
                   <Check size={15} />

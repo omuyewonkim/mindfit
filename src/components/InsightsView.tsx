@@ -11,6 +11,7 @@ import {
   type TrendBucket,
 } from '../utils/insights';
 import { ActivityView } from './ActivityView';
+import { AiInsightPanel } from './AiInsightPanel';
 import { categoryColor } from '../utils/chartColors';
 import {
   Donut,
@@ -27,6 +28,8 @@ interface InsightsViewProps {
   recommendationEvents: RecommendationEvent[];
   onResumeTask: (taskId: string) => void;
   onGoToNow: () => void;
+  aiAvailable: boolean;
+  onOpenSettings: () => void;
 }
 
 const ENERGY_LABEL: Record<string, string> = {
@@ -88,7 +91,16 @@ function InsightCard({
   );
 }
 
-export function InsightsView({ tasks, logs, sessions, recommendationEvents, onResumeTask, onGoToNow }: InsightsViewProps) {
+export function InsightsView({
+  tasks,
+  logs,
+  sessions,
+  recommendationEvents,
+  onResumeTask,
+  onGoToNow,
+  aiAvailable,
+  onOpenSettings,
+}: InsightsViewProps) {
   const [period, setPeriod] = useState<InsightPeriod>('30d');
   const [showExample, setShowExample] = useState(false);
 
@@ -206,6 +218,16 @@ export function InsightsView({ tasks, logs, sessions, recommendationEvents, onRe
           </div>
         )}
       </section>
+
+      <AiInsightPanel
+        key={`${period}:${stats.sessionCount}:${showExample}`}
+        stats={stats}
+        period={period}
+        ruleInsights={[...(insights.main ? [insights.main] : []), ...insights.others]}
+        aiAvailable={aiAvailable}
+        isExample={showExample}
+        onOpenSettings={onOpenSettings}
+      />
 
       {/* 요약 지표 */}
       <div className="insight-summary-grid">

@@ -15,6 +15,8 @@ interface FocusSessionPanelProps {
   taskId: string | null;
   taskTitle: string;
   activeSession: ActiveFocusSession | null;
+  /** 개인 기록상 도달률이 높은 집중 단위(프리셋에 있을 때만 기본 선택에 사용). */
+  defaultTargetMinutes?: number | null;
   onStart: (targetMinutes: number | null) => void;
   onPause: () => void;
   onResume: () => void;
@@ -38,6 +40,7 @@ export function FocusSessionPanel({
   taskId,
   taskTitle,
   activeSession,
+  defaultTargetMinutes = null,
   onStart,
   onPause,
   onResume,
@@ -45,7 +48,9 @@ export function FocusSessionPanel({
   onDiscard,
   onGoToActiveSession,
 }: FocusSessionPanelProps) {
-  const [target, setTarget] = useState<number | 'custom'>(25);
+  const [target, setTarget] = useState<number | 'custom'>(
+    defaultTargetMinutes !== null && FOCUS_TARGET_PRESETS.includes(defaultTargetMinutes) ? defaultTargetMinutes : 25
+  );
   const [customInput, setCustomInput] = useState('20');
   const [choosingOutcome, setChoosingOutcome] = useState(false);
   const [adjustInput, setAdjustInput] = useState('');
